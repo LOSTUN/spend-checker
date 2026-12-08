@@ -228,3 +228,61 @@ class TransactionRepositoryTest {
         assertThat(h).doesNotContain("HDFC")
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+class AnchorStorageTest {
+    private lateinit var db: SpendDatabase
+    private lateinit var repo: TransactionRepository
+
+    private class CountingProvider(override val modelVersion: String = "fake-v1") : EmbeddingProvider {
+        override val dimension = 4
+        var calls = 0
+        override fun embed(texts: List<String>) = texts.map { t ->
+            calls++
+            floatArrayOf(t.length.toFloat(), t.count { it == 'a' }.toFloat(), 1f, t.hashCode() % 7f)
+        }
+    }
+
+    @Before
+    fun setUp() = runTest {
+        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), SpendDatabase::class.java)
+            .addCallback(SpendDatabase.ENABLE_FOREIGN_KEYS).allowMainThreadQueries().build()
+        repo = TransactionRepository(db)
+        repo.seedCategories()
+    }
+
+    @After fun tearDown() = db.close()
+
+    @Test
+    fun `anchors are computed once then loaded from the db identically`() = runTest {
+        val p = CountingProvider()
+        val first = repo.loadOrComputeAnchors(p)
+        val callsAfterFirst = p.calls
+        val second = repo.loadOrComputeAnchors(p)
+        assertThat(p.calls).isEqualTo(callsAfterFirst) // no recompute
+        assertThat(second.keys).isEqualTo(first.keys)
+        first.forEach { (id, vs) ->
+            assertThat(second.getValue(id).size).isEqualTo(vs.size)
+            vs.zip(second.getValue(id)).forEach { (a, b) -> assertThat(b.toList()).isEqualTo(a.toList()) }
+        }
+        assertThat(first.getValue("food").size).isGreaterThan(5) // one vector per phrase
+    }
+
+    @Test
+    fun `new model version recomputes, clears old cache and requeues uncategorised`() = runTest {
+        repo.loadOrComputeAnchors(CountingProvider("fake-v1"))
+        db.modelCacheDao().upsert(MerchantCategoryCacheEntity("x", "food", 0.9f, "fake-v1"))
+        val id = repo.record(
+            ParsedTxn(100, Direction.DEBIT, Instrument.UPI, "1", "HDFC", "AX-HDFCBK", null, 1, 1),
+            NormalizedMerchant("qwerty", "Qwerty"),
+        )!!
+        repo.categorizePending(Categorizer(MerchantDictionary.loadDefault()), null)
+        assertThat(db.transactionDao().pendingCategorisation(10)).isEmpty()
+
+        val p2 = CountingProvider("fake-v2")
+        repo.loadOrComputeAnchors(p2)
+        assertThat(p2.calls).isGreaterThan(0)
+        assertThat(db.modelCacheDao().getAll("fake-v1")).isEmpty()
+        assertThat(db.transactionDao().pendingCategorisation(10).map { it.id }).containsExactly(id)
+    }
+}

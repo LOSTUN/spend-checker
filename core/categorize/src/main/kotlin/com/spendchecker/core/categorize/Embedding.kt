@@ -64,6 +64,16 @@ class EmbeddingCategorizer(
         fun phrases(category: CategoryDef): List<String> =
             (listOf(category.name) + category.description.split(',')).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 
+        /**
+         * Identifies a set of stored anchors: the model version plus a hash of the phrases. A changed
+         * description in an app update then forces a recompute, even with the same model.
+         */
+        fun anchorVersion(modelVersion: String, categories: List<CategoryDef> = DefaultCategories.MODEL_TARGETS): String {
+            val text = categories.joinToString("|") { c -> c.id + ":" + phrases(c).joinToString(",") }
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
+            return modelVersion + "#" + digest.take(6).joinToString("") { "%02x".format(it) }
+        }
+
         fun computeAnchors(provider: EmbeddingProvider, categories: List<CategoryDef> = DefaultCategories.MODEL_TARGETS) =
             categories.associate { c -> c.id to provider.embed(phrases(c)).map(VectorMath::l2Normalize) }
     }

@@ -90,7 +90,10 @@ data class MerchantCategoryCacheEntity(
     @ColumnInfo(name = "model_version") val modelVersion: String,
 )
 
-/** Precomputed category description vectors (384 float32 little-endian for MiniLM). */
+/**
+ * Precomputed category anchor vectors: one 384-float vector per phrase, concatenated float32 little-endian.
+ * [modelVersion] holds the anchor version (model + phrase hash), see EmbeddingCategorizer.anchorVersion.
+ */
 @Entity(
     tableName = "category_anchor_embeddings",
     foreignKeys = [ForeignKey(CategoryEntity::class, ["id"], ["category_id"], onDelete = ForeignKey.CASCADE)],

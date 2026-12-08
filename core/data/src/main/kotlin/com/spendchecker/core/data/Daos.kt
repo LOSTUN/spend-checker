@@ -83,6 +83,7 @@ interface AnchorDao {
     @Upsert suspend fun upsertAll(anchors: List<CategoryAnchorEntity>)
     @Query("SELECT * FROM category_anchor_embeddings WHERE model_version = :modelVersion")
     suspend fun getAll(modelVersion: String): List<CategoryAnchorEntity>
+    @Query("DELETE FROM category_anchor_embeddings") suspend fun deleteAll()
 }
 
 @Dao

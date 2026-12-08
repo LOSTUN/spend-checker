@@ -4,6 +4,9 @@ import androidx.room.withTransaction
 import com.spendchecker.core.categorize.CategoryResult
 import com.spendchecker.core.categorize.Categorizer
 import com.spendchecker.core.categorize.DefaultCategories
+import com.spendchecker.core.categorize.EmbeddingCategorizer
+import com.spendchecker.core.categorize.EmbeddingProvider
+import com.spendchecker.core.categorize.VectorCodec
 import com.spendchecker.core.model.CategorySource
 import com.spendchecker.core.model.Masking
 import com.spendchecker.core.model.NormalizedMerchant
@@ -81,6 +84,29 @@ class TransactionRepository(
             }
         }
         return pending.size
+    }
+
+    /**
+     * Category anchor vectors for [provider], from the DB when present for this anchor version,
+     * otherwise computed once and stored. Each category's phrases are stored back-to-back in one BLOB.
+     * When the version changes, old model-cache rows are deleted and categorised rows that ended up with
+     * nothing are re-queued, so the new model gets a try.
+     */
+    suspend fun loadOrComputeAnchors(provider: EmbeddingProvider): Map<String, List<FloatArray>> {
+        val version = EmbeddingCategorizer.anchorVersion(provider.modelVersion)
+        val stored = db.anchorDao().getAll(version)
+        val expected = DefaultCategories.MODEL_TARGETS.map { it.id }.toSet()
+        if (stored.isNotEmpty() && stored.map { it.categoryId }.toSet() == expected) {
+            return stored.associate { a -> a.categoryId to VectorCodec.decode(a.vector).toList().chunked(provider.dimension) { it.toFloatArray() } }
+        }
+        val anchors = EmbeddingCategorizer.computeAnchors(provider)
+        db.withTransaction {
+            db.anchorDao().deleteAll()
+            db.anchorDao().upsertAll(anchors.map { (id, vs) -> CategoryAnchorEntity(id, version, VectorCodec.encode(vs.flatMap { it.toList() }.toFloatArray())) })
+            db.modelCacheDao().deleteOtherVersions(provider.modelVersion)
+            txns.requeueUncategorised()
+        }
+        return anchors
     }
 
     /** "Fix a category": remembers the choice and re-applies it to every past transaction of that merchant. */

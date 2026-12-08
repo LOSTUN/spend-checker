@@ -3,6 +3,7 @@ package com.spendchecker.core.embedding
 import com.google.common.truth.Truth.assertThat
 import com.spendchecker.core.categorize.DefaultCategories
 import com.spendchecker.core.categorize.EmbeddingCategorizer
+import com.spendchecker.core.categorize.VectorCodec
 import com.spendchecker.core.categorize.VectorMath
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Test
