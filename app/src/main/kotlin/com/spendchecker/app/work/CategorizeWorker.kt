@@ -8,7 +8,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.spendchecker.app.SafeLog
-import com.spendchecker.core.categorize.Categorizer
+import com.spendchecker.app.ml.ModelHolder
 import com.spendchecker.core.data.TransactionRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -19,17 +19,18 @@ class CategorizeWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val repository: TransactionRepository,
-    private val categorizer: Categorizer,
+    private val modelHolder: ModelHolder,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        val (categorizer, modelVersion) = modelHolder.get()
         var total = 0
         while (true) {
-            val n = repository.categorizePending(categorizer, modelVersion = null)
+            val n = repository.categorizePending(categorizer, modelVersion)
             if (n == 0) break
             total += n
         }
-        SafeLog.d("categorised $total transactions")
+        SafeLog.d("categorised $total transactions (model=${modelVersion ?: "none"})")
         return Result.success()
     }
 

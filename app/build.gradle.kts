@@ -20,6 +20,18 @@ android {
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // One APK per CPU type (ONNX Runtime is 26–45 MB per ABI): testers install only the arm64 one.
+    // x86_64 is for Intel-Mac emulators; Apple-silicon emulators use arm64-v8a.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+    androidResources { noCompress += "onnx" }
+    sourceSets["androidTest"].assets.directories += project(":core:embedding").file("golden").path
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -44,7 +56,11 @@ android {
         // Kotlin stays on 2.4.x until KSP/Hilt confirm 2.5 support. Revisit in gradle/libs.versions.toml.
         disable += setOf("GradleDependency", "NewerVersionAvailable")
     }
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // Compress native libs in the APK: much smaller file to share; extracted once at install.
+        jniLibs.useLegacyPackaging = true
+    }
 }
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
@@ -53,6 +69,8 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:parsing"))
     implementation(project(":core:categorize"))
+    implementation(project(":core:embedding"))
+    implementation(libs.onnxruntime.android)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -86,6 +104,28 @@ dependencies {
     androidTestImplementation(libs.truth)
 }
 
+// ---- MiniLM model files -> APK assets/minilm/ (downloaded by scripts/fetch_model.sh, not in git) ----
+abstract class CopyMiniLmAssets : DefaultTask() {
+    @get:InputDirectory abstract val modelDir: DirectoryProperty
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val src = modelDir.get().asFile
+        val files = listOf("model.onnx", "vocab.txt").map { File(src, it) }
+        files.filterNot { it.exists() }.takeIf { it.isNotEmpty() }?.let {
+            throw GradleException("MiniLM files missing: ${it.map { f -> f.name }}. Run scripts/fetch_model.sh first.")
+        }
+        val dest = File(outputDir.get().asFile, "minilm").apply { deleteRecursively(); mkdirs() }
+        files.forEach { it.copyTo(File(dest, it.name), overwrite = true) }
+    }
+}
+
+val copyMiniLmAssets = tasks.register<CopyMiniLmAssets>("copyMiniLmAssets") {
+    modelDir.set(rootProject.layout.projectDirectory.dir("models/minilm"))
+    outputDir.set(layout.buildDirectory.dir("generated/minilm-assets"))
+}
+
 // ---- Hard rule: the app must never be able to reach the network. ----
 abstract class VerifyNoInternetPermission : DefaultTask() {
     @get:InputFile abstract val mergedManifest: RegularFileProperty
@@ -102,6 +142,7 @@ abstract class VerifyNoInternetPermission : DefaultTask() {
 
 androidComponents {
     onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyMiniLmAssets, CopyMiniLmAssets::outputDir)
         val name = variant.name.replaceFirstChar { it.uppercase() }
         val verify = tasks.register<VerifyNoInternetPermission>("verifyNoInternetPermission$name") {
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))

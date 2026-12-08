@@ -22,8 +22,10 @@ Full product spec (PRD): docs/PRD.md — read it before starting any new feature
 - Kotlin, Jetpack Compose, Material 3
 - Room + SQLCipher for local encrypted storage
 - WorkManager for background categorisation; BroadcastReceiver for new SMS
-- LiteRT-LM (Kotlin API) for on-device inference
-- Categorisation model: small embedding model + nearest-category match (decided).
+- ONNX Runtime (Java API, `onnxruntime-android`) for on-device inference — runs the official
+  all-MiniLM-L6-v2 int8 ONNX file (no official LiteRT build exists). Fetch it with `scripts/fetch_model.sh`.
+- Categorisation model: small embedding model + nearest-category match (decided): MiniLM, one anchor
+  vector per category phrase, thresholds tuned on the eval train split.
   Chat model is a fallback ONLY if the eval scores under 70% on unknown merchants.
 - Dependency injection: Hilt. Async: coroutines + Flow.
 
@@ -43,7 +45,8 @@ dependencies so they run as fast JVM unit tests.
 ```
 app/                 Compose UI, DI, Android glue (receiver, WorkManager)
 core/parsing/        SmsFilter, SmsParser, MerchantNormalizer (pure Kotlin)
-core/categorize/     Categorizer, merchant dictionary, embedding wrapper
+core/categorize/     Categorizer, merchant dictionary, embedding matcher, tokenizer
+core/embedding/      MiniLM ONNX provider (pure Kotlin; same code on laptop + phone)
 core/data/           Room entities, DAO, repository
 eval/                Labelled SMS set + eval runner (JVM)
 docs/PRD.md          Product spec

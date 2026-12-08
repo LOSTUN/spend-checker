@@ -18,6 +18,10 @@ Private, offline Android expense tracker. Everything below runs on the phone; th
    *uncategorised*. A SHA-256 dedupe hash stops the receiver and the inbox scan from counting one SMS twice.
 6. **Categorise.** `CategorizeWorker` runs cheapest-first: your corrections → built-in rules (ATM → Cash,
    P2P UPI → Transfers) → merchant dictionary → cached model answer → embedding model → Uncategorised.
+   The model (MiniLM, 23 MB) loads lazily in the worker, not at app start. It turns the shop name into
+   384 numbers and finds the closest category *phrase* ("pathology lab", "dhaba", ...). If the best score
+   is under 0.40, or less than 0.02 ahead of the runner-up, the transaction stays Uncategorised rather
+   than guessing.
 7. **Show.** The UI observes Room `Flow`s: month chips, money in / money out, and the transaction list.
    "Fix a category" (Weekend 4) writes `category_overrides` and re-applies it to every past transaction
    of that merchant.
@@ -55,7 +59,7 @@ Money is `Long` paise. Times are epoch millis. `year_month` is computed in the d
 | `transactions` | id, dedupe_hash (unique), amount_paise, direction, instrument, account_last4, bank_code, sender_id, merchant_key, merchant_display, occurred_at, received_at, year_month, category_id → categories (SET DEFAULT 'uncategorised'), category_source USER/DICTIONARY/MODEL/NONE, category_confidence, is_excluded, categorized_at, created_at, updated_at |
 | `category_overrides` | merchant_key PK → category_id (CASCADE), updated_at |
 | `merchant_category_cache` | merchant_key PK → category_id, confidence, model_version |
-| `category_anchor_embeddings` | category_id PK, model_version, vector BLOB |
+| `category_anchor_embeddings` | category_id PK, model_version (= model + phrase hash), vector BLOB (one 384-float vector per phrase, back-to-back). Recomputed automatically when the model or phrases change |
 | `scan_state` | key/value: `last_sms_id`, `last_scan_at` |
 | view `monthly_totals` | year_month, direction, category_id, total_paise, txn_count (excludes `is_excluded`) |
 
@@ -75,7 +79,7 @@ non-exportable Android Keystore key. Only the wrapped bytes are stored, in app-p
 | `core:data` | Android lib | entities, DAOs, `SpendDatabase`, `DatabaseKeyManager`, `TransactionRepository` |
 | `app` | Android app | Hilt DI, `SmsReceiver`, `SmsIngestor`, `InboxScanWorker`, `CategorizeWorker`, `SafeLog`, Compose UI |
 | `eval` | JVM app | CSV loader, locked 80/20 split, metrics report |
-| `core:ml` *(Weekend 3)* | Android lib | `LiteRtEmbeddingProvider` running MiniLM |
+| `core:embedding` | pure Kotlin | `MiniLmEmbeddingProvider` (ONNX Runtime, mean pooling, L2), golden vectors. Compiles against ORT's Java API; `eval` adds the JVM runtime, `app` adds `onnxruntime-android` |
 
 ## Third-party tools (all offline)
 
@@ -86,19 +90,38 @@ non-exportable Android Keystore key. Only the wrapped bytes are stored, in app-p
 | Storage | Room 2.8.5 + `net.zetetic:sqlcipher-android` 4.21.0 + Android Keystore |
 | Background | WorkManager 2.12 + Hilt-Work; BroadcastReceiver for `SMS_RECEIVED` |
 | DI / async | Hilt 2.61, Coroutines + Flow |
-| On-device ML *(Weekend 3)* | LiteRT 2.4 running **all-MiniLM-L6-v2 int8** (~23 MB, 384-dim, Apache-2.0); our own Kotlin WordPiece tokenizer (already built and tested). LiteRT-LM chat model only as a fallback if model-only accuracy is under 70% |
-| Eval model runner *(Weekend 3)* | ONNX Runtime Java with the same MiniLM weights, used in `eval` only and never shipped |
+| On-device ML | **ONNX Runtime 1.32** running the official **all-MiniLM-L6-v2 int8 ONNX** (23 MB, 384-dim, Apache-2.0, pinned revision `1110a24`, SHA-256 checked by `scripts/fetch_model.sh`) + our Kotlin WordPiece tokenizer. A chat-model fallback isn't needed: unknown-merchant accuracy is 93% vs the 70% rule |
+| Eval model runner | The same ONNX file and Kotlin code on the laptop JVM, so the eval numbers are the phone's numbers (checked by golden-vector device test: cosine 1.0) |
 | Tests | JUnit 5 + Truth (JVM), Robolectric + in-memory Room, Turbine, AndroidX Test, Compose UI test, Espresso 3.7 (required on Android 17) |
 | Charts *(Weekend 4)* | Compose Canvas, no chart library |
+
+## Weekend 3 results (synthetic data — re-run on real SMS)
+
+| Metric | Train (89) | Locked test (24) |
+|---|---|---|
+| Category, dictionary only | 34.6% | 34.8% |
+| Category, model only (debits) | 91.7% | 85.0% |
+| ...unknown merchants (fallback rule ≥ 70%) | 92.3% | 93.3% |
+| **Category, end-to-end** | **94.9%** | **95.7%** |
+
+Model latency: ~0.4 ms/merchant on the laptop, ~3 ms on the emulator, first load ~0.65 s.
+APK sizes (one APK per CPU type): release arm64 38 MB, armv7 37 MB, x86_64 41 MB.
+
+Known misses from manual testing: "Murugan Idli Shop" → Groceries (should be Food), and a made-up
+"Qwzx Traders" → Investments (should stay Uncategorised). Add real cases like these to the eval set.
+
+Integer-quantised models scale activations per run, so batching padded texts changed vectors (cosine 0.99).
+The provider therefore embeds one text per run, which makes results independent of batching.
 
 ## Commands
 
 ```bash
+./scripts/fetch_model.sh                         # once per machine: model + vocab, checksum-verified
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew test lint verifyNoInternetPermission   # all JVM/Robolectric tests, lint, no-network check
-./gradlew :eval:run                              # metrics on eval/data/labelled.csv
+./gradlew :eval:run                              # metrics on eval/data/labelled.csv (--tune, --details: train only)
 ./gradlew connectedDebugAndroidTest              # device tests (encryption, UI) — emulator running
-./gradlew :app:assembleDebug                     # APK in app/build/outputs/apk/debug/
+./gradlew :app:assembleDebug                     # per-ABI APKs in app/build/outputs/apk/debug/
 ```
 
 To test on the emulator, send synthetic bank SMS with
@@ -113,6 +136,6 @@ To test on the emulator, send synthetic bank SMS with
 - [x] Eval runner with locked test split (synthetic seed of 48 rows)
 - [x] App skeleton: permission + restricted-settings guide, receiver, back-fill, list + monthly in/out
 - [ ] **W1 remainder:** label 300+ masked real SMS in `eval/data/labelled.csv`, fix templates against the train split, relock
-- [ ] **W3:** add `core:ml` + MiniLM `.tflite`, anchors in `category_anchor_embeddings`, model-only eval. Gate: 85% end-to-end
+- [x] **W3:** MiniLM on device, per-phrase anchors in the DB, model-only + unknown-merchant eval. Gate 85% e2e: **passed on synthetic data (95.7% test)**
 - [ ] **W4:** dashboard (category breakdown chart), fix-a-category UI, exclude-transaction, signed release APK. Gate: installs on Android 12+
 - [ ] **W5–6:** beta with ~10 testers

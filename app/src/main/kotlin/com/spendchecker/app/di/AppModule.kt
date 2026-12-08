@@ -1,7 +1,6 @@
 package com.spendchecker.app.di
 
 import android.content.Context
-import com.spendchecker.core.categorize.Categorizer
 import com.spendchecker.core.categorize.MerchantDictionary
 import com.spendchecker.core.data.DatabaseKeyManager
 import com.spendchecker.core.data.SpendDatabase
@@ -27,7 +26,6 @@ object AppModule {
     @Provides @Singleton
     fun pipeline(): SmsPipeline = SmsPipeline()
 
-    /** Dictionary-only until the MiniLM model ships in Weekend 3 (then pass an EmbeddingCategorizer). */
     @Provides @Singleton
-    fun categorizer(): Categorizer = Categorizer(MerchantDictionary.loadDefault(), model = null)
+    fun dictionary(): MerchantDictionary = MerchantDictionary.loadDefault()
 }
