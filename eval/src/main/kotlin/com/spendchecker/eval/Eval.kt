@@ -1,6 +1,10 @@
 package com.spendchecker.eval
 
 import com.spendchecker.core.categorize.Categorizer
+import com.spendchecker.core.categorize.DefaultCategories
+import com.spendchecker.core.categorize.EmbeddingCategorizer
+import com.spendchecker.core.model.CategorySource
+import com.spendchecker.core.model.Direction
 import com.spendchecker.core.model.Money
 import com.spendchecker.core.model.RawSms
 import com.spendchecker.core.parsing.PipelineResult
@@ -49,20 +53,30 @@ data class Report(
     val rows: Int,
     val filterPrecision: Ratio, val filterRecall: Ratio,
     val parseExact: Ratio, val merchantMatch: Ratio,
-    val categoryDictionary: Ratio, val categoryModel: Ratio, val categoryEndToEnd: Ratio,
+    val categoryDictionary: Ratio, val categoryModel: Ratio, val categoryModelUnknown: Ratio,
+    val categoryEndToEnd: Ratio,
     val avgMicrosPerSms: Double,
+    val misses: List<String> = emptyList(),
 )
 
+/**
+ * [dictionaryOnly] = chain without a model; [withModel] = full chain (end-to-end);
+ * [model] = the embedding matcher alone, scored on debit rows (credits are income by rule, never the model).
+ * "Unknown" rows are debits whose merchant the dictionary and rules can't place: the CLAUDE.md 70% fallback rule.
+ */
 class Evaluator(
     private val pipeline: SmsPipeline,
     private val dictionaryOnly: Categorizer,
     private val withModel: Categorizer?,
+    private val model: EmbeddingCategorizer? = null,
 ) {
     fun run(rows: List<LabelledSms>): Report {
         var tp = 0; var fp = 0; var fn = 0
         var parseHit = 0; var parseTotal = 0
         var merchantHit = 0; var merchantTotal = 0
-        var dictHit = 0; var modelHit = 0; var e2eHit = 0; var catTotal = 0
+        var dictHit = 0; var modelHit = 0; var modelTotal = 0; var unkHit = 0; var unkTotal = 0
+        var e2eHit = 0; var catTotal = 0
+        val misses = mutableListOf<String>()
         val start = System.nanoTime()
 
         for (row in rows) {
@@ -85,12 +99,19 @@ class Evaluator(
                 catTotal++
                 // Both columns use the parsed merchant; a parse miss counts as a category miss.
                 if (extracted != null) {
-                    val d = dictionaryOnly.categorize(extracted.merchant.key, extracted.merchant.display, extracted.txn.direction)
+                    val key = extracted.merchant.key; val display = extracted.merchant.display; val dir = extracted.txn.direction
+                    val d = dictionaryOnly.categorize(key, display, dir)
                     if (d.categoryId == row.category) dictHit++
-                    val m = (withModel ?: dictionaryOnly).categorize(extracted.merchant.key, extracted.merchant.display, extracted.txn.direction)
-                    if (withModel != null && m.categoryId == row.category) modelHit++
-                    if (m.categoryId == row.category) e2eHit++
-                }
+                    val e2e = (withModel ?: dictionaryOnly).categorize(key, display, dir)
+                    if (e2e.categoryId == row.category) e2eHit++
+                    else misses += "${row.id}: '$display' expected=${row.category} got=${e2e.categoryId} (${e2e.source}, %.2f)".format(e2e.confidence)
+                    if (model != null && dir == Direction.DEBIT) {
+                        val m = model.match(display)?.categoryId ?: DefaultCategories.UNCATEGORISED
+                        modelTotal++
+                        if (m == row.category) modelHit++
+                        if (d.source == CategorySource.NONE) { unkTotal++; if (m == row.category) unkHit++ }
+                    }
+                } else misses += "${row.id}: not parsed"
             }
         }
         val elapsedMicros = (System.nanoTime() - start) / 1000.0
@@ -99,9 +120,11 @@ class Evaluator(
             filterPrecision = Ratio(tp, tp + fp), filterRecall = Ratio(tp, tp + fn),
             parseExact = Ratio(parseHit, parseTotal), merchantMatch = Ratio(merchantHit, merchantTotal),
             categoryDictionary = Ratio(dictHit, catTotal),
-            categoryModel = if (withModel == null) Ratio(0, 0) else Ratio(modelHit, catTotal),
+            categoryModel = Ratio(modelHit, modelTotal),
+            categoryModelUnknown = Ratio(unkHit, unkTotal),
             categoryEndToEnd = Ratio(e2eHit, catTotal),
             avgMicrosPerSms = if (rows.isEmpty()) 0.0 else elapsedMicros / rows.size,
+            misses = misses,
         )
     }
 }
@@ -113,7 +136,8 @@ fun Report.format(title: String): String = """
     |Parse exact-match      : $parseExact
     |Merchant match         : $merchantMatch
     |Category (dictionary)  : $categoryDictionary
-    |Category (model only)  : $categoryModel
+    |Category (model only)  : $categoryModel   [debits]
+    |  ...unknown merchants : $categoryModelUnknown   [fallback rule: needs >= 70%]
     |Category (end-to-end)  : $categoryEndToEnd
     |Avg time per SMS       : ${"%.0f".format(avgMicrosPerSms)} µs (filter+parse+normalise+categorise)
 """.trimMargin()

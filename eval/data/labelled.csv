@@ -82,3 +82,148 @@ x_indus_unknown_shop,AD-INDUSB,"Your A/C XXXXX1122 has been debited with INR 250
 x_hdfc_refund,AX-HDFCBK,Received Rs.1299.00 in your HDFC Bank A/c XX1234 from amazon@apl on 19-01-25. UPI Ref: 400000000009,1,1299.00,CREDIT,Amazon,income,synthetic
 x_otp_axis,AX-AXISBK,OTP 552211 for transaction of INR 999 on Axis Bank card XX7777. Do not share.,0,,,,,synthetic
 x_promo_kotak,JM-KOTAKB-P,Get flat Rs 200 off on your next order. Offer valid till Sunday.,0,,,,,synthetic
+u_000,AD-ICICIB,ICICI Bank Acct XX123 debited for Rs 349.00 on 02-Jan-25; SAGAR RATNA credited. UPI:500000000000. Call 18002662 for dispute.,1,349.00,DEBIT,Sagar Ratna,food,synthetic
+u_001,VM-SBIUPI,Dear UPI user A/C X4321 debited by 120.00 on date 03Jan25 trf to HALDIRAM RESTAURANT Refno 500000000001. If not u? call 1800111109. -SBI,1,120.00,DEBIT,Haldiram Restaurant,food,synthetic
+u_002,AX-AXISBK,"INR 499.00 debited
+A/c no. XX5555
+04-01-25, 10:15:22
+UPI/P2M/500000000002/CHAI POINT CAFE
+Not you? SMS BLOCKUPI Cust ID to 919951860002
+Axis Bank",1,499.00,DEBIT,Chai Point Cafe,food,synthetic
+u_003,VM-HDFCBK-S,Spent Rs.1499.00 On HDFC Bank Card 5678 At ANAND BHAVAN On 2025-01-05:14:22:10.Not You? To Block+Reissue Call 18002586161,1,1499.00,DEBIT,Anand Bhavan,food,synthetic
+u_004,VM-YESBNK,"A/c XXXXXX7890 debited INR 49.00 on 06-01-2025 Info: UPI/500000000004/PUNJABI DHABA. Avl Bal INR 2,700.00 -YES BANK",1,49.00,DEBIT,Punjabi Dhaba,food,synthetic
+u_005,AD-INDUSB,"Your A/C XXXXX1122 has been debited with INR 86.00 towards UPI/500000000005/KWALITY BAKERY on 07-Jan-25. Avl Bal: INR 4,001.00 - IndusInd Bank",1,86.00,DEBIT,Kwality Bakery,food,synthetic
+u_006,BZ-IDFCFB,"Your A/C XXXXXXX2345 is debited by INR 899.00 on 08/01/25 10:20. New Bal: INR 9,350.00. UPI to BIRYANI BLUES. If not done by you, call 18001888 - IDFC FIRST Bank",1,899.00,DEBIT,Biryani Blues,food,synthetic
+u_007,AX-HDFCBK,"Sent Rs.86.00
+From HDFC Bank A/C *1234
+To MOMO CORNER
+On 09/01/25
+Ref 500000000007
+Not You?",1,86.00,DEBIT,Momo Corner,food,synthetic
+u_008,AD-ICICIB,ICICI Bank Acct XX123 debited for Rs 349.00 on 10-Jan-25; ANNAPURNA MESS credited. UPI:500000000008. Call 18002662 for dispute.,1,349.00,DEBIT,Annapurna Mess,food,synthetic
+u_009,VM-SBIUPI,Dear UPI user A/C X4321 debited by 1200.00 on date 11Jan25 trf to UDUPI TIFFIN CENTER Refno 500000000009. If not u? call 1800111109. -SBI,1,1200.00,DEBIT,Udupi Tiffin Center,food,synthetic
+u_010,AX-AXISBK,"INR 49.00 debited
+A/c no. XX5555
+12-01-25, 10:15:22
+UPI/P2M/500000000010/SHARMA KIRANA STORE
+Not you? SMS BLOCKUPI Cust ID to 919951860002
+Axis Bank",1,49.00,DEBIT,Sharma Kirana Store,groceries,synthetic
+u_011,VM-HDFCBK-S,Spent Rs.899.00 On HDFC Bank Card 5678 At FRESH FRUITS CORNER On 2025-01-13:14:22:10.Not You? To Block+Reissue Call 18002586161,1,899.00,DEBIT,Fresh Fruits Corner,groceries,synthetic
+u_012,VM-YESBNK,"A/c XXXXXX7890 debited INR 199.00 on 14-01-2025 Info: UPI/500000000012/GUPTA PROVISION STORE. Avl Bal INR 2,700.00 -YES BANK",1,199.00,DEBIT,Gupta Provision Store,groceries,synthetic
+u_013,AD-INDUSB,"Your A/C XXXXX1122 has been debited with INR 49.00 towards UPI/500000000013/MOTHER DAIRY BOOTH on 15-Jan-25. Avl Bal: INR 4,001.00 - IndusInd Bank",1,49.00,DEBIT,Mother Dairy Booth,groceries,synthetic
+u_014,BZ-IDFCFB,"Your A/C XXXXXXX2345 is debited by INR 86.00 on 16/01/25 10:20. New Bal: INR 9,350.00. UPI to NATURE FRESH SUPERMART. If not done by you, call 18001888 - IDFC FIRST Bank",1,86.00,DEBIT,Nature Fresh Supermart,groceries,synthetic
+u_015,AX-HDFCBK,"Sent Rs.499.00
+From HDFC Bank A/C *1234
+To PATEL VEGETABLE MARKET
+On 17/01/25
+Ref 500000000015
+Not You?",1,499.00,DEBIT,Patel Vegetable Market,groceries,synthetic
+u_016,AD-ICICIB,ICICI Bank Acct XX123 debited for Rs 499.00 on 18-Jan-25; RATNADEEP SUPERMARKET credited. UPI:500000000016. Call 18002662 for dispute.,1,499.00,DEBIT,Ratnadeep Supermarket,groceries,synthetic
+u_017,VM-SBIUPI,Dear UPI user A/C X4321 debited by 86.00 on date 19Jan25 trf to LIFESTYLE FASHION Refno 500000000017. If not u? call 1800111109. -SBI,1,86.00,DEBIT,Lifestyle Fashion,shopping,synthetic
+u_018,AX-AXISBK,"INR 199.00 debited
+A/c no. XX5555
+20-01-25, 10:15:22
+UPI/P2M/500000000018/BATA SHOE STORE
+Not you? SMS BLOCKUPI Cust ID to 919951860002
+Axis Bank",1,199.00,DEBIT,Bata Shoe Store,shopping,synthetic
+u_019,VM-HDFCBK-S,Spent Rs.86.00 On HDFC Bank Card 5678 At RELIANCE TRENDS On 2025-01-21:14:22:10.Not You? To Block+Reissue Call 18002586161,1,86.00,DEBIT,Reliance Trends,shopping,synthetic
+u_020,VM-YESBNK,"A/c XXXXXX7890 debited INR 899.00 on 22-01-2025 Info: UPI/500000000020/MAX FASHION. Avl Bal INR 2,700.00 -YES BANK",1,899.00,DEBIT,Max Fashion,shopping,synthetic
+u_021,AD-INDUSB,"Your A/C XXXXX1122 has been debited with INR 499.00 towards UPI/500000000021/PANTALOONS on 23-Jan-25. Avl Bal: INR 4,001.00 - IndusInd Bank",1,499.00,DEBIT,Pantaloons,shopping,synthetic
+u_022,BZ-IDFCFB,"Your A/C XXXXXXX2345 is debited by INR 49.00 on 24/01/25 10:20. New Bal: INR 9,350.00. UPI to VIJAY SALES ELECTRONICS. If not done by you, call 18001888 - IDFC FIRST Bank",1,49.00,DEBIT,Vijay Sales Electronics,shopping,synthetic
+u_023,AX-HDFCBK,"Sent Rs.1200.00
+From HDFC Bank A/C *1234
+To SHOPPERS STOP
+On 25/01/25
+Ref 500000000023
+Not You?",1,1200.00,DEBIT,Shoppers Stop,shopping,synthetic
+u_024,AD-ICICIB,ICICI Bank Acct XX123 debited for Rs 86.00 on 26-Jan-25; MOBILE WORLD ACCESSORIES credited. UPI:500000000024. Call 18002662 for dispute.,1,86.00,DEBIT,Mobile World Accessories,shopping,synthetic
+u_025,VM-SBIUPI,Dear UPI user A/C X4321 debited by 199.00 on date 02Jan25 trf to SHELL PETROL PUMP Refno 500000000025. If not u? call 1800111109. -SBI,1,199.00,DEBIT,Shell Petrol Pump,transport,synthetic
+u_026,AX-AXISBK,"INR 1499.00 debited
+A/c no. XX5555
+03-01-25, 10:15:22
+UPI/P2M/500000000026/DELHI METRO RAIL
+Not you? SMS BLOCKUPI Cust ID to 919951860002
+Axis Bank",1,1499.00,DEBIT,Delhi Metro Rail,transport,synthetic
+u_027,VM-HDFCBK-S,Spent Rs.1499.00 On HDFC Bank Card 5678 At HINDUSTAN FUEL STATION On 2025-01-04:14:22:10.Not You? To Block+Reissue Call 18002586161,1,1499.00,DEBIT,Hindustan Fuel Station,transport,synthetic
+u_028,VM-YESBNK,"A/c XXXXXX7890 debited INR 1200.00 on 05-01-2025 Info: UPI/500000000028/MERU CABS. Avl Bal INR 2,700.00 -YES BANK",1,1200.00,DEBIT,Meru Cabs,transport,synthetic
+u_029,AD-INDUSB,"Your A/C XXXXX1122 has been debited with INR 49.00 towards UPI/500000000029/PARKING PLAZA on 06-Jan-25. Avl Bal: INR 4,001.00 - IndusInd Bank",1,49.00,DEBIT,Parking Plaza,transport,synthetic
+u_030,BZ-IDFCFB,"Your A/C XXXXXXX2345 is debited by INR 1200.00 on 07/01/25 10:20. New Bal: INR 9,350.00. UPI to HIGHWAY TOLL PLAZA. If not done by you, call 18001888 - IDFC FIRST Bank",1,1200.00,DEBIT,Highway Toll Plaza,transport,synthetic
+u_031,AX-HDFCBK,"Sent Rs.1200.00
+From HDFC Bank A/C *1234
+To TAJ HOTELS
+On 08/01/25
+Ref 500000000031
+Not You?",1,1200.00,DEBIT,Taj Hotels,travel,synthetic
+u_032,AD-ICICIB,ICICI Bank Acct XX123 debited for Rs 499.00 on 09-Jan-25; TREEBO HOTELS credited. UPI:500000000032. Call 18002662 for dispute.,1,499.00,DEBIT,Treebo Hotels,travel,synthetic
+u_033,VM-SBIUPI,Dear UPI user A/C X4321 debited by 49.00 on date 10Jan25 trf to ZOSTEL HOSTEL Refno 500000000033. If not u? call 1800111109. -SBI,1,49.00,DEBIT,Zostel Hostel,travel,synthetic
+u_034,AX-AXISBK,"INR 199.00 debited
+A/c no. XX5555
+11-01-25, 10:15:22
+UPI/P2M/500000000034/VISTARA AIRLINES
+Not you? SMS BLOCKUPI Cust ID to 919951860002
+Axis Bank",1,199.00,DEBIT,Vistara Airlines,travel,synthetic
+u_035,VM-HDFCBK-S,Spent Rs.49.00 On HDFC Bank Card 5678 At AKASA AIR On 2025-01-12:14:22:10.Not You? To Block+Reissue Call 18002586161,1,49.00,DEBIT,Akasa Air,travel,synthetic
+u_036,VM-YESBNK,"A/c XXXXXX7890 debited INR 899.00 on 13-01-2025 Info: UPI/500000000036/YATRA TRAVELS. Avl Bal INR 2,700.00 -YES BANK",1,899.00,DEBIT,Yatra Travels,travel,synthetic
+u_037,AD-INDUSB,"Your A/C XXXXX1122 has been debited with INR 120.00 towards UPI/500000000037/ADANI ELECTRICITY on 14-Jan-25. Avl Bal: INR 4,001.00 - IndusInd Bank",1,120.00,DEBIT,Adani Electricity,bills,synthetic
+u_038,BZ-IDFCFB,"Your A/C XXXXXXX2345 is debited by INR 250.00 on 15/01/25 10:20. New Bal: INR 9,350.00. UPI to BSNL BROADBAND. If not done by you, call 18001888 - IDFC FIRST Bank",1,250.00,DEBIT,Bsnl Broadband,bills,synthetic
+u_039,AX-HDFCBK,"Sent Rs.499.00
+From HDFC Bank A/C *1234
+To HATHWAY CABLE
+On 16/01/25
+Ref 500000000039
+Not You?",1,499.00,DEBIT,Hathway Cable,bills,synthetic
+u_040,AD-ICICIB,ICICI Bank Acct XX123 debited for Rs 120.00 on 17-Jan-25; INDRAPRASTHA GAS credited. UPI:500000000040. Call 18002662 for dispute.,1,120.00,DEBIT,Indraprastha Gas,bills,synthetic
+u_041,VM-SBIUPI,Dear UPI user A/C X4321 debited by 899.00 on date 18Jan25 trf to MUNICIPAL WATER BOARD Refno 500000000041. If not u? call 1800111109. -SBI,1,899.00,DEBIT,Municipal Water Board,bills,synthetic
+u_042,AX-AXISBK,"INR 86.00 debited
+A/c no. XX5555
+19-01-25, 10:15:22
+UPI/P2M/500000000042/EXCITEL BROADBAND
+Not you? SMS BLOCKUPI Cust ID to 919951860002
+Axis Bank",1,86.00,DEBIT,Excitel Broadband,bills,synthetic
+u_043,VM-HDFCBK-S,Spent Rs.1200.00 On HDFC Bank Card 5678 At INOX MOVIES On 2025-01-20:14:22:10.Not You? To Block+Reissue Call 18002586161,1,1200.00,DEBIT,Inox Movies,entertainment,synthetic
+u_044,VM-YESBNK,"A/c XXXXXX7890 debited INR 250.00 on 21-01-2025 Info: UPI/500000000044/SONY LIV SUBSCRIPTION. Avl Bal INR 2,700.00 -YES BANK",1,250.00,DEBIT,Sony Liv Subscription,entertainment,synthetic
+u_045,AD-INDUSB,"Your A/C XXXXX1122 has been debited with INR 899.00 towards UPI/500000000045/TIMEZONE GAMES on 22-Jan-25. Avl Bal: INR 4,001.00 - IndusInd Bank",1,899.00,DEBIT,Timezone Games,entertainment,synthetic
+u_046,BZ-IDFCFB,"Your A/C XXXXXXX2345 is debited by INR 1499.00 on 23/01/25 10:20. New Bal: INR 9,350.00. UPI to GAANA MUSIC. If not done by you, call 18001888 - IDFC FIRST Bank",1,1499.00,DEBIT,Gaana Music,entertainment,synthetic
+u_047,AX-HDFCBK,"Sent Rs.120.00
+From HDFC Bank A/C *1234
+To SHARMA MEDICAL STORE
+On 24/01/25
+Ref 500000000047
+Not You?",1,120.00,DEBIT,Sharma Medical Store,health,synthetic
+u_048,AD-ICICIB,ICICI Bank Acct XX123 debited for Rs 86.00 on 25-Jan-25; CITY CARE CLINIC credited. UPI:500000000048. Call 18002662 for dispute.,1,86.00,DEBIT,City Care Clinic,health,synthetic
+u_049,VM-SBIUPI,Dear UPI user A/C X4321 debited by 1200.00 on date 26Jan25 trf to LAL PATH LABS Refno 500000000049. If not u? call 1800111109. -SBI,1,1200.00,DEBIT,Lal Path Labs,health,synthetic
+u_050,AX-AXISBK,"INR 1200.00 debited
+A/c no. XX5555
+02-01-25, 10:15:22
+UPI/P2M/500000000050/MAX HOSPITAL
+Not you? SMS BLOCKUPI Cust ID to 919951860002
+Axis Bank",1,1200.00,DEBIT,Max Hospital,health,synthetic
+u_051,VM-HDFCBK-S,Spent Rs.1499.00 On HDFC Bank Card 5678 At WELLNESS PHARMACY On 2025-01-03:14:22:10.Not You? To Block+Reissue Call 18002586161,1,1499.00,DEBIT,Wellness Pharmacy,health,synthetic
+u_052,VM-YESBNK,"A/c XXXXXX7890 debited INR 199.00 on 04-01-2025 Info: UPI/500000000052/ANYTIME FITNESS GYM. Avl Bal INR 2,700.00 -YES BANK",1,199.00,DEBIT,Anytime Fitness Gym,health,synthetic
+u_053,AD-INDUSB,"Your A/C XXXXX1122 has been debited with INR 349.00 towards UPI/500000000053/DR MEHTA DENTAL CLINIC on 05-Jan-25. Avl Bal: INR 4,001.00 - IndusInd Bank",1,349.00,DEBIT,Dr Mehta Dental Clinic,health,synthetic
+u_054,BZ-IDFCFB,"Your A/C XXXXXXX2345 is debited by INR 86.00 on 06/01/25 10:20. New Bal: INR 9,350.00. UPI to SUNRISE APARTMENTS MAINTENANCE. If not done by you, call 18001888 - IDFC FIRST Bank",1,86.00,DEBIT,Sunrise Apartments Maintenance,housing,synthetic
+u_055,AX-HDFCBK,"Sent Rs.899.00
+From HDFC Bank A/C *1234
+To GREEN VALLEY SOCIETY
+On 07/01/25
+Ref 500000000055
+Not You?",1,899.00,DEBIT,Green Valley Society,housing,synthetic
+u_056,AD-ICICIB,ICICI Bank Acct XX123 debited for Rs 2350.00 on 08-Jan-25; HOUSE RENT credited. UPI:500000000056. Call 18002662 for dispute.,1,2350.00,DEBIT,House Rent,housing,synthetic
+u_057,VM-SBIUPI,Dear UPI user A/C X4321 debited by 86.00 on date 09Jan25 trf to BRIGHT FUTURE TUITION CLASSES Refno 500000000057. If not u? call 1800111109. -SBI,1,86.00,DEBIT,Bright Future Tuition Classes,education,synthetic
+u_058,AX-AXISBK,"INR 1200.00 debited
+A/c no. XX5555
+10-01-25, 10:15:22
+UPI/P2M/500000000058/ALLEN CAREER INSTITUTE
+Not you? SMS BLOCKUPI Cust ID to 919951860002
+Axis Bank",1,1200.00,DEBIT,Allen Career Institute,education,synthetic
+u_059,VM-HDFCBK-S,Spent Rs.49.00 On HDFC Bank Card 5678 At DELHI PUBLIC SCHOOL FEES On 2025-01-11:14:22:10.Not You? To Block+Reissue Call 18002586161,1,49.00,DEBIT,Delhi Public School Fees,education,synthetic
+u_060,VM-YESBNK,"A/c XXXXXX7890 debited INR 1200.00 on 12-01-2025 Info: UPI/500000000060/CODING NINJAS COURSES. Avl Bal INR 2,700.00 -YES BANK",1,1200.00,DEBIT,Coding Ninjas Courses,education,synthetic
+u_061,AD-INDUSB,"Your A/C XXXXX1122 has been debited with INR 199.00 towards UPI/500000000061/HDFC MUTUAL FUND SIP on 13-Jan-25. Avl Bal: INR 4,001.00 - IndusInd Bank",1,199.00,DEBIT,Hdfc Mutual Fund Sip,investments,synthetic
+u_062,BZ-IDFCFB,"Your A/C XXXXXXX2345 is debited by INR 640.00 on 14/01/25 10:20. New Bal: INR 9,350.00. UPI to ICICI PRUDENTIAL LIFE INSURANCE. If not done by you, call 18001888 - IDFC FIRST Bank",1,640.00,DEBIT,Icici Prudential Life Insurance,investments,synthetic
+u_063,AX-HDFCBK,"Sent Rs.1499.00
+From HDFC Bank A/C *1234
+To ANGEL ONE BROKING
+On 15/01/25
+Ref 500000000063
+Not You?",1,1499.00,DEBIT,Angel One Broking,investments,synthetic
+u_064,AD-ICICIB,ICICI Bank Acct XX123 debited for Rs 899.00 on 16-Jan-25; KUVERA MUTUAL FUNDS credited. UPI:500000000064. Call 18002662 for dispute.,1,899.00,DEBIT,Kuvera Mutual Funds,investments,synthetic

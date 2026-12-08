@@ -28,31 +28,43 @@ object VectorMath {
 }
 
 /**
- * Nearest-category matcher. Each category is represented by the embedding of its description
- * (an "anchor"). A merchant is assigned to the closest anchor only if the score is high enough
- * AND clearly ahead of the runner-up; otherwise it stays uncategorised.
+ * Nearest-category matcher. Each category is represented by several anchor vectors: its name plus each
+ * comma-separated phrase of its description ("dhaba", "pathology lab", ...). A merchant's score for a
+ * category is its similarity to the closest of those phrases. This works better than one blended
+ * vector, where single words get averaged away. The merchant goes to the best category only if the score
+ * is high enough AND ahead of the runner-up; otherwise it stays uncategorised.
  */
 class EmbeddingCategorizer(
     private val provider: EmbeddingProvider,
     categories: List<CategoryDef> = DefaultCategories.MODEL_TARGETS,
-    private val minScore: Float = 0.35f,
-    private val minMargin: Float = 0.03f,
-    precomputedAnchors: Map<String, FloatArray>? = null,
+    private val minScore: Float = DEFAULT_MIN_SCORE,
+    private val minMargin: Float = DEFAULT_MIN_MARGIN,
+    precomputedAnchors: Map<String, List<FloatArray>>? = null,
 ) {
     data class Match(val categoryId: String, val score: Float, val margin: Float)
 
-    val anchors: Map<String, FloatArray> = precomputedAnchors ?: run {
-        val vectors = provider.embed(categories.map { "${it.name}: ${it.description}" })
-        categories.map { it.id }.zip(vectors.map(VectorMath::l2Normalize)).toMap()
-    }
+    val anchors: Map<String, List<FloatArray>> = precomputedAnchors ?: computeAnchors(provider, categories)
 
     val modelVersion: String get() = provider.modelVersion
 
     fun match(merchantDisplay: String): Match? {
         val v = provider.embed(listOf(merchantDisplay)).single()
-        val ranked = anchors.map { (id, anchor) -> id to VectorMath.cosine(v, anchor) }.sortedByDescending { it.second }
+        val ranked = anchors.map { (id, phrases) -> id to phrases.maxOf { VectorMath.cosine(v, it) } }
+            .sortedByDescending { it.second }
         val (bestId, best) = ranked.firstOrNull() ?: return null
         val margin = best - (ranked.getOrNull(1)?.second ?: 0f)
         return if (best >= minScore && margin >= minMargin) Match(bestId, best, margin) else null
+    }
+
+    companion object {
+        // Tuned on the eval TRAIN split with `./gradlew :eval:run --args=--tune`.
+        const val DEFAULT_MIN_SCORE = 0.40f
+        const val DEFAULT_MIN_MARGIN = 0.02f
+
+        fun phrases(category: CategoryDef): List<String> =
+            (listOf(category.name) + category.description.split(',')).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+        fun computeAnchors(provider: EmbeddingProvider, categories: List<CategoryDef> = DefaultCategories.MODEL_TARGETS) =
+            categories.associate { c -> c.id to provider.embed(phrases(c)).map(VectorMath::l2Normalize) }
     }
 }

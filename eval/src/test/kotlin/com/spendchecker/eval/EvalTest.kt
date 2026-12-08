@@ -41,7 +41,7 @@ class EvalTest {
         assertThat(r.parseExact.value).isEqualTo(1.0)
         assertThat(r.merchantMatch.value).isEqualTo(1.0)
         assertThat(r.categoryEndToEnd.value).isEqualTo(1.0)
-        assertThat(r.categoryModel.toString()).isEqualTo("n/a")
+        assertThat(r.categoryModel.toString()).isEqualTo("n/a") // no model passed
     }
 
     @Test

@@ -21,6 +21,8 @@ tasks.named<JavaExec>("run") {
 dependencies {
     implementation(project(":core:parsing"))
     implementation(project(":core:categorize"))
+    implementation(project(":core:embedding"))
+    implementation(libs.onnxruntime.jvm)
     testImplementation(platform(libs.junit5.bom))
     testImplementation(libs.junit5.jupiter)
     testRuntimeOnly(libs.junit5.launcher)
