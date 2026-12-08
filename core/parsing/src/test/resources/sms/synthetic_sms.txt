@@ -1,0 +1,217 @@
+# SYNTHETIC — replace with masked real SMS before locking the eval test set.
+# These samples are modelled on public bank SMS layouts; numbers, names and refs are invented.
+# Format: "=== <id>", then sender/received/expect lines, then the body until the next "===".
+# expect keys: txn, reason, amount (paise), direction, instrument, last4, merchant (normalised display), date (yyyy-MM-dd)
+
+=== hdfc_upi_sent
+sender: AX-HDFCBK
+received: 2025-01-05T13:00:00+05:30
+expect: txn=true amount=50000 direction=DEBIT instrument=UPI last4=1234 merchant=Swiggy date=2025-01-05
+Sent Rs.500.00
+From HDFC Bank A/C *1234
+To SWIGGY
+On 05/01/25
+Ref 412345678901
+Not You?
+Call 18002586161/SMS BLOCK UPI to 7308080808
+
+=== hdfc_card_spent
+sender: VM-HDFCBK-S
+received: 2025-01-05T14:22:30+05:30
+expect: txn=true amount=129900 direction=DEBIT instrument=CARD last4=5678 merchant=Amazon date=2025-01-05
+Spent Rs.1,299.00 On HDFC Bank Card 5678 At AMAZON PAY INDIA On 2025-01-05:14:22:10.Not You? To Block+Reissue Call 18002586161/SMS BLOCK CC 5678 to 7308080808
+
+=== hdfc_salary_credit
+sender: JD-HDFCBK
+received: 2025-01-02T09:00:00+05:30
+expect: txn=true amount=5000000 direction=CREDIT instrument=ACCOUNT last4=1234 merchant=Acme Tech date=2025-01-01
+Update! INR 50,000.00 deposited in HDFC Bank A/c XX1234 on 01-JAN-25 for NEFT Cr-ACME TECH PVT LTD.Avl bal INR 75,000.00. Cheque deposits in A/C are subject to clearing
+
+=== hdfc_upi_received
+sender: AX-HDFCBK
+received: 2025-01-05T18:00:00+05:30
+expect: txn=true amount=25000 direction=CREDIT instrument=UPI last4=1234 merchant=Rahul K date=2025-01-05
+Received Rs.250.00 in your HDFC Bank A/c XX1234 from rahul.k@okhdfc on 05-01-25. UPI Ref: 412345678902
+
+=== icici_upi_debit
+sender: AD-ICICIB
+received: 2025-01-05T12:00:00+05:30
+expect: txn=true amount=50000 direction=DEBIT instrument=UPI last4=123 merchant=Swiggy date=2025-01-05
+ICICI Bank Acct XX123 debited for Rs 500.00 on 05-Jan-25; SWIGGY credited. UPI:412345678903. Call 18002662 for dispute. SMS BLOCK 123 to 9215676766
+
+=== icici_card_spent
+sender: VK-ICICIT-S
+received: 2025-01-05T21:00:00+05:30
+expect: txn=true amount=245000 direction=DEBIT instrument=CARD last4=9012 merchant=Zomato date=2025-01-05
+INR 2,450.00 spent using ICICI Bank Card XX9012 on 05-Jan-25 on ZOMATO. Avl Limit: INR 47,550.00. If not you, call 1800 2662/SMS BLOCK 9012 to 9215676766
+
+=== icici_upi_credit
+sender: AD-ICICIB
+received: 2025-01-05T10:00:00+05:30
+expect: txn=true amount=100000 direction=CREDIT instrument=UPI last4=123 merchant=Priya S date=2025-01-05
+Dear Customer, Acct XX123 is credited with Rs 1,000.00 on 05-Jan-25 from PRIYA S. UPI:412345678904-ICICI Bank.
+
+=== sbi_upi_debit
+sender: VM-SBIUPI
+received: 2025-01-05T08:30:00+05:30
+expect: txn=true amount=15000 direction=DEBIT instrument=UPI last4=4321 merchant=Uber date=2025-01-05
+Dear UPI user A/C X4321 debited by 150.0 on date 05Jan25 trf to UBER INDIA Refno 412345678905. If not u? call 1800111109. -SBI
+
+=== sbi_credit
+sender: AX-SBIINB
+received: 2025-01-05T11:00:00+05:30
+expect: txn=true amount=1200000 direction=CREDIT instrument=ACCOUNT last4=4321 merchant=Acme Tech date=2025-01-05
+Dear SBI User, your A/c X4321-credited by Rs.12000 on 05Jan25 transfer from ACME TECH PVT LTD Ref No 412345678906 -SBI
+
+=== sbi_atm
+sender: AD-ATMSBI
+received: 2025-01-05T19:45:00+05:30
+expect: txn=true amount=200000 direction=DEBIT instrument=ACCOUNT last4=4321 merchant=ATM withdrawal date=2025-01-05
+Dear Customer, Rs.2000 withdrawn at SBI ATM S1BW000123 from A/cX4321 on 05Jan25 Transaction Number 1234 Available Balance Rs.10000 -SBI
+
+=== axis_upi_debit
+sender: AX-AXISBK
+received: 2025-01-05T10:15:30+05:30
+expect: txn=true amount=34900 direction=DEBIT instrument=UPI last4=5555 merchant=Netflix date=2025-01-05
+INR 349.00 debited
+A/c no. XX5555
+05-01-25, 10:15:22
+UPI/P2M/412345678907/NETFLIX
+Not you? SMS BLOCKUPI Cust ID to 919951860002
+Axis Bank
+
+=== axis_card_spent
+sender: VM-AXISBK
+received: 2025-01-05T18:40:30+05:30
+expect: txn=true amount=89900 direction=DEBIT instrument=CARD last4=7777 merchant=Myntra date=2025-01-05
+Spent
+Card no. XX7777
+INR 899
+05-01-25 18:40:11
+MYNTRA
+Avl Lmt INR 1,00,000
+SMS BLOCK 7777 to 919951860002, if not you - Axis Bank
+
+=== axis_upi_credit
+sender: AX-AXISBK
+received: 2025-01-05T09:00:30+05:30
+expect: txn=true amount=500000 direction=CREDIT instrument=UPI last4=5555 merchant=Anil Kumar date=2025-01-05
+INR 5,000.00 credited
+A/c no. XX5555
+05-01-25, 09:00:01 IST
+UPI/P2A/412345678908/ANIL KUMAR
+Axis Bank
+
+=== kotak_upi_sent
+sender: JM-KOTAKB
+received: 2025-01-05T07:00:00+05:30
+expect: txn=true amount=12000 direction=DEBIT instrument=UPI last4=6789 merchant=Blinkit date=2025-01-05
+Sent Rs.120.00 from Kotak Bank AC X6789 to blinkit@hdfcbank on 05-01-25.UPI Ref 412345678909. Not you, https://kotak.com/KBANKT/Fraud
+
+=== kotak_upi_received
+sender: JM-KOTAKB
+received: 2025-01-05T16:00:00+05:30
+expect: txn=true amount=80000 direction=CREDIT instrument=UPI last4=6789 merchant=Neha S date=2025-01-05
+Received Rs.800.00 in your Kotak Bank AC X6789 from neha.s@okaxis on 05-01-25.UPI Ref:412345678910.
+
+=== idfc_debit
+sender: BZ-IDFCFB
+received: 2025-01-05T10:20:30+05:30
+expect: txn=true amount=65000 direction=DEBIT instrument=UPI last4=2345 merchant=BigBasket date=2025-01-05
+Your A/C XXXXXXX2345 is debited by INR 650.00 on 05/01/25 10:20. New Bal: INR 9,350.00. UPI to BIGBASKET. If not done by you, call 18001888 - IDFC FIRST Bank
+
+=== idfc_credit
+sender: BZ-IDFCFB
+received: 2025-01-05T09:00:00+05:30
+expect: txn=true amount=300000 direction=CREDIT instrument=ACCOUNT last4=2345 merchant=Salary Acme date=2025-01-05
+Your A/C XXXXXXX2345 has been credited with INR 3,000.00 on 05/01/25 from SALARY ACME. New Bal: INR 12,350.00 - IDFC FIRST Bank
+
+=== yes_card_spent
+sender: VM-YESBNK
+received: 2025-01-05T19:30:30+05:30
+expect: txn=true amount=120000 direction=DEBIT instrument=CARD last4=3456 merchant=Instamart date=2025-01-05
+INR 1,200.00 spent on YES BANK Card X3456 @ SWIGGY INSTAMART 05-01-2025 07:30:15 PM. Avl Lmt: INR 48,800.00. SMS BLKCC 3456 to 9840909000 if not you.
+
+=== yes_upi_debit
+sender: VM-YESBNK
+received: 2025-01-05T09:30:00+05:30
+expect: txn=true amount=30000 direction=DEBIT instrument=UPI last4=7890 merchant=Ola date=2025-01-05
+A/c XXXXXX7890 debited INR 300.00 on 05-01-2025 Info: UPI/412345678911/OLA. Avl Bal INR 2,700.00 -YES BANK
+
+=== indusind_debit
+sender: AD-INDUSB
+received: 2025-01-05T13:30:00+05:30
+expect: txn=true amount=99900 direction=DEBIT instrument=UPI last4=1122 merchant=JioMart date=2025-01-05
+Your A/C XXXXX1122 has been debited with INR 999.00 towards UPI/412345678912/JIOMART on 05-Jan-25. Avl Bal: INR 4,001.00 - IndusInd Bank
+
+=== indusind_credit
+sender: AD-INDUSB
+received: 2025-01-05T15:00:00+05:30
+expect: txn=true amount=1500000 direction=CREDIT instrument=ACCOUNT last4=1122 merchant=Ravi Mehta date=2025-01-05
+INR 15,000.00 credited to your A/c XXXXX1122 on 05-Jan-25 by IMPS from RAVI MEHTA. Avl Bal: INR 19,001.00 - IndusInd Bank
+
+=== hdfc_unknown_layout_debit
+sender: AX-HDFCBK
+received: 2025-01-06T12:00:00+05:30
+expect: txn=true amount=75000 direction=DEBIT instrument=ACCOUNT last4= merchant=Unknown date=2025-01-06
+Rs 750.00 has been debited towards your standing instruction. Ref 99887766.
+
+=== otp_hdfc
+sender: AX-HDFCBK
+received: 2025-01-05T14:20:00+05:30
+expect: txn=false reason=OTP
+123456 is your OTP for txn of Rs 500.00 at AMAZON on HDFC Bank card 5678. Valid for 10 mins. Do not share OTP with anyone.
+
+=== promo_loan
+sender: VM-HDFCBK-P
+received: 2025-01-05T11:00:00+05:30
+expect: txn=false reason=PROMOTIONAL
+Get pre-approved Personal Loan up to Rs 5,00,000 at 10.5% p.a. credited in 10 seconds. Apply now: hdfcbk.io/xyz
+
+=== promo_offer_service_sender
+sender: AX-ICICIB
+received: 2025-01-05T11:00:00+05:30
+expect: txn=false reason=PROMOTIONAL
+Congratulations! Get 10% cashback up to Rs 500 when you spend with your ICICI Bank Card this weekend. Offer valid till 10-Jan-25.
+
+=== mandate_future
+sender: AX-HDFCBK
+received: 2025-01-05T11:00:00+05:30
+expect: txn=false reason=NOT_COMPLETED
+Rs 199.00 will be debited from your A/c XX1234 on 10-01-25 towards NETFLIX mandate. To stop, visit the app.
+
+=== collect_request
+sender: VM-SBIUPI
+received: 2025-01-05T11:00:00+05:30
+expect: txn=false reason=NOT_COMPLETED
+ravi@ybl has requested money of Rs 500.00 from your A/C X4321 via UPI. On approving, amount will be debited.
+
+=== failed_txn
+sender: AX-AXISBK
+received: 2025-01-05T11:00:00+05:30
+expect: txn=false reason=NOT_COMPLETED
+Transaction of INR 500.00 from A/c XX5555 to ZOMATO has failed. Any amount debited will be refunded.
+
+=== bill_due
+sender: AX-HDFCBK
+received: 2025-01-05T11:00:00+05:30
+expect: txn=false reason=NOT_COMPLETED
+HDFC Bank Credit Card XX5678 statement: Total Amt Due Rs 12,345.00, Min Amt Due Rs 620. Pay by 20-Jan-25.
+
+=== balance_only
+sender: AX-HDFCBK
+received: 2025-01-05T11:00:00+05:30
+expect: txn=false reason=NO_TRANSACTION_SIGNAL
+Avl bal in A/c XX1234 is INR 75,000.00 as on 05-Jan-25. Download the app for more.
+
+=== personal_message
+sender: +919876543210
+received: 2025-01-05T11:00:00+05:30
+expect: txn=false reason=NOT_DLT_SENDER
+Hey, I paid Rs 500 for dinner, send your half when you can
+
+=== unknown_short_code
+sender: 56767
+received: 2025-01-05T11:00:00+05:30
+expect: txn=false reason=NOT_DLT_SENDER
+Rs 100 debited from wallet.
