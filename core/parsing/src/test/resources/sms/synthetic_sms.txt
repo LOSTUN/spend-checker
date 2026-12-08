@@ -111,7 +111,7 @@ Sent Rs.120.00 from Kotak Bank AC X6789 to blinkit@hdfcbank on 05-01-25.UPI Ref 
 === kotak_upi_received
 sender: JM-KOTAKB
 received: 2025-01-05T16:00:00+05:30
-expect: txn=true amount=80000 direction=CREDIT instrument=UPI last4=6789 merchant=Neha S date=2025-01-05
+expect: txn=true amount=80000 direction=CREDIT instrument=UPI last4=6789 merchant=UPI transfer date=2025-01-05
 Received Rs.800.00 in your Kotak Bank AC X6789 from neha.s@okaxis on 05-01-25.UPI Ref:412345678910.
 
 === idfc_debit

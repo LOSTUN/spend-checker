@@ -123,6 +123,36 @@ class CategorizeTest {
             categorizer.categorize("unknown", "Unknown", Direction.DEBIT)
             assertThat(provider.calls).isEqualTo(before)
         }
+
+        @Test
+        fun `bank transfers, card bill payments and cash deposits are transfers either way`() {
+            for (key in listOf("bank transfer", "card bill payment", "cash deposit", "fastag recharge")) {
+                assertThat(categorizer.categorize(key, key, Direction.DEBIT).categoryId).isEqualTo("transfers")
+                assertThat(categorizer.categorize(key, key, Direction.CREDIT).categoryId).isEqualTo("transfers")
+            }
+        }
+
+        @Test
+        fun `QR-only payments stay uncategorised without calling the model`() {
+            val before = provider.calls
+            for (key in listOf("upi:q123456789@ybl", "upi payment")) {
+                assertThat(categorizer.categorize(key, "UPI payment", Direction.DEBIT))
+                    .isEqualTo(CategoryResult("uncategorised", CategorySource.NONE, 0f))
+            }
+            assertThat(provider.calls).isEqualTo(before)
+        }
+
+        @Test
+        fun `a fix on one QR code applies to every payment to it, and only to it`() {
+            val overrides = OverrideLookup { if (it == "upi:q123456789@ybl") "food" else null }
+            assertThat(categorizer.categorize("upi:q123456789@ybl", "UPI payment", Direction.DEBIT, overrides).categoryId).isEqualTo("food")
+            assertThat(categorizer.categorize("upi:q999999999@ybl", "UPI payment", Direction.DEBIT, overrides).categoryId).isEqualTo("uncategorised")
+        }
+
+        @Test
+        fun `money received from a QR payment is still income`() {
+            assertThat(categorizer.categorize("upi payment", "UPI payment", Direction.CREDIT).categoryId).isEqualTo("income")
+        }
     }
 
     @Nested

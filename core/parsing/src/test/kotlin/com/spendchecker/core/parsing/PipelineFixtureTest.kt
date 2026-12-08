@@ -8,7 +8,7 @@ import org.junit.jupiter.params.provider.MethodSource
 import java.time.Instant
 import java.time.ZoneId
 
-/** Runs every labelled synthetic SMS through filter -> parser -> normaliser. */
+/** Runs every labelled fixture (synthetic + format-only copies of real layouts) through filter -> parser -> normaliser. */
 class PipelineFixtureTest {
 
     private val pipeline = SmsPipeline()
@@ -61,7 +61,7 @@ class PipelineFixtureTest {
     }
 
     companion object {
-        private val all = SmsFixtures.load()
+        private val all = SmsFixtures.load() + SmsFixtures.load("/sms/real_formats.txt")
 
         @JvmStatic fun transactions() = all.filter { it.isTxn }
         @JvmStatic fun nonTransactions() = all.filterNot { it.isTxn }

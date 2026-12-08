@@ -24,7 +24,7 @@ object DefaultCategories {
 
     val ALL: List<CategoryDef> = listOf(
         CategoryDef("food", "Food & Dining", CategoryKind.EXPENSE, "restaurant", "#E4572E",
-            "food delivery, restaurant, cafe, coffee, tea stall, pizza, burger, biryani, dining, bakery, sweets shop, dhaba, bhavan, tiffin center, mess, canteen, momos, street food, Swiggy, Zomato"),
+            "food delivery, restaurant, cafe, coffee, tea stall, pizza, burger, biryani, dining, bakery, sweets shop, dhaba, bhavan, tiffin center, mess, canteen, momos, street food, beverages, brewery, pub, bar, kitchen, Swiggy, Zomato"),
         CategoryDef("groceries", "Groceries", CategoryKind.EXPENSE, "local_grocery_store", "#76B041",
             "groceries, supermarket, supermart, vegetables, fruits, kirana store, provision store, general store, dairy, milk booth, quick commerce, Blinkit, BigBasket, Zepto"),
         CategoryDef("shopping", "Shopping", CategoryKind.EXPENSE, "shopping_bag", "#F3A712",

@@ -13,8 +13,8 @@ class SmsDateParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
 
     // 2-digit-year patterns first: a "yy" pattern fails on "2025", but "yyyy" would accept "25" as year 25.
     private val formatters: List<DateTimeFormatter> = listOf(
-        "dd/MM/yy", "dd-MM-yy", "dd-MMM-yy", "ddMMMyy", "dd MMM yy",
-        "dd/MM/yyyy", "dd-MM-yyyy", "dd-MMM-yyyy", "ddMMMyyyy", "dd MMM yyyy", "yyyy-MM-dd",
+        "dd/MM/yy", "dd-MM-yy", "dd-MMM-yy", "ddMMMyy", "dd MMM yy", "dd/MMM/yy",
+        "dd/MM/yyyy", "dd-MM-yyyy", "dd-MMM-yyyy", "ddMMMyyyy", "dd MMM yyyy", "dd/MMM/yyyy", "yyyy-MM-dd",
     ).map {
         DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(it).toFormatter(Locale.ENGLISH)
     }

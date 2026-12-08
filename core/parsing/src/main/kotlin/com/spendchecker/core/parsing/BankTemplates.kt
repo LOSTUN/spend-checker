@@ -6,11 +6,12 @@ import com.spendchecker.core.model.Instrument
 /**
  * One SMS layout for one bank. The pattern uses named groups:
  * `amt` (required), `acct`, `merchant`, `date` (optional).
+ * [fixedMerchant] names the payee for layouts that never print one ("ATM withdrawal", "Bank transfer").
  *
  * Patterns are written with placeholder tokens (see [T]) to keep them readable.
  *
- * NOTE: the current templates were written against SYNTHETIC samples modelled on public
- * bank formats. Re-check every template against masked real SMS before locking the eval set.
+ * Templates marked "(real)" were written from masked real SMS (train split); the others from public
+ * bank formats. Format-only examples of each real layout live in core/parsing/src/test/resources/sms/real_formats.txt.
  */
 data class BankTemplate(
     val id: String,
@@ -18,6 +19,7 @@ data class BankTemplate(
     val direction: Direction,
     val instrument: Instrument,
     val pattern: Regex,
+    val fixedMerchant: String? = null,
 )
 
 internal object T {
@@ -39,6 +41,17 @@ object BankTemplates {
     private fun t(id: String, bank: String, dir: Direction, inst: Instrument, vararg parts: String) =
         BankTemplate(id, bank, dir, inst, T.build(*parts))
 
+    /** A layout that never names the payee: [payee] becomes the raw merchant. */
+    private fun f(id: String, bank: String, dir: Direction, inst: Instrument, payee: String, vararg parts: String) =
+        BankTemplate(id, bank, dir, inst, T.build(*parts), fixedMerchant = payee)
+
+    // Payee labels shared with MerchantNormalizer / Categorizer rules.
+    const val BANK_TRANSFER = "Bank transfer"
+    const val CARD_BILL_PAYMENT = "Card bill payment"
+    const val CASH_DEPOSIT = "Cash deposit"
+    const val ATM_WITHDRAWAL = "ATM withdrawal"
+    const val UPI_PAYMENT = "UPI payment"
+
     val ALL: List<BankTemplate> = listOf(
         // ---------------- HDFC ----------------
         t("hdfc_upi_sent", "HDFC", D, Instrument.UPI,
@@ -53,6 +66,66 @@ object BankTemplates {
         t("hdfc_upi_received", "HDFC", C, Instrument.UPI,
             """Received\s+""", T.AMT, """\s+in your HDFC Bank A/c\s+""", T.ACCT, """\s+from\s+""",
             """(?<merchant>\S+)""", """\s+on\s+""", T.DATE),
+
+        // (real) card spends: "Spent Rs.X On HDFC Bank Card 1234 At SHOP On 2026-01-05:14:22:10" is above;
+        // these are the other wordings seen on credit and debit cards
+        t("hdfc_card_spent_lower", "HDFC", D, Instrument.CARD,
+            T.AMT, """\s+spent on HDFC Bank Card\s+""", T.ACCT, """\s+at\s+""", T.MERCHANT, """\s+on\s+""", T.DATE),
+        t("hdfc_debit_card_spent", "HDFC", D, Instrument.CARD,
+            """Spent\s+""", T.AMT, """\s+From HDFC Bank Card\s+""", T.ACCT, """\s+At\s+""", T.MERCHANT, """\s+On\s+""", T.DATE),
+        t("hdfc_emandate", "HDFC", D, Instrument.CARD,
+            """AutoPay \(E-mandate\) Success!\s*For\s+""", T.MERCHANT, """\s*\n\s*Txn Amt:\s*""", T.AMT,
+            """\s*\n\s*Dt:\s*""", T.DATE, """[\s\S]*?Via:\s*HDFC Bank CC\s+""", T.ACCT),
+        t("hdfc_card_refund", "HDFC", C, Instrument.CARD,
+            T.AMT, """\s+refunded by\s+""", T.MERCHANT, """\s+on\s+""", T.DATE, """\s*&\s*adjusted against HDFC Bank Credit Card\s+""", T.ACCT),
+        t("hdfc_card_reversed", "HDFC", C, Instrument.CARD,
+            """Transaction Reversed!\s*On HDFC Bank CREDIT Card\s+""", T.ACCT, """\s+Amt:\s*""", T.AMT,
+            """\s+By\s+""", T.MERCHANT, """\s+On\s+""", T.DATE),
+        f("hdfc_card_payment_received", "HDFC", C, Instrument.CARD, CARD_BILL_PAYMENT,
+            """PAYMENT OF\s+""", T.AMT, """\s+RECEIVED TOWARDS YOUR CREDIT CARD ENDING WITH\s+""", T.ACCT, """\s+ON\s+""", T.DATE),
+        f("hdfc_card_payment_credited", "HDFC", C, Instrument.CARD, CARD_BILL_PAYMENT,
+            """Payment of\s+""", T.AMT, """(?:\s+vide Ref#\s*\S+)?\s+was credited to your card ending\s+""", T.ACCT,
+            """\s+on\s+""", T.DATE),
+        f("hdfc_paid_card_bill", "HDFC", D, Instrument.ACCOUNT, CARD_BILL_PAYMENT,
+            """Paid\s+""", T.AMT, """\s*\n?\s*For: Credit Card payment\s*\n?\s*From HDFC Bank A/c\s+""", T.ACCT),
+        f("hdfc_amt_deducted", "HDFC", D, Instrument.ACCOUNT, BANK_TRANSFER,
+            """Amt Deducted!\s*""", T.AMT, """\s+from your HDFC Bank A/c\s+""", T.ACCT,
+            """\s+for\s+(?:NEFT|RTGS|IMPS|Money Transfer)"""),
+        f("hdfc_imps_sent", "HDFC", D, Instrument.ACCOUNT, BANK_TRANSFER,
+            """IMPS\s+""", T.AMT, """\s*\n?\s*sent from HDFC Bank A/c\s+""", T.ACCT, """\s+on\s+""", T.DATE),
+        t("hdfc_credit_alert", "HDFC", C, Instrument.UPI,
+            """Credit Alert!\s*""", T.AMT, """\s+credited to HDFC Bank A/c\s+""", T.ACCT, """\s+on\s+""", T.DATE,
+            """\s+from VPA\s+(?<merchant>\S+)"""),
+
+        // ---------------- BANK OF BARODA (real) ----------------
+        t("bob_upi_dr_cr", "BOB", D, Instrument.UPI,
+            T.AMT, """\s+Dr\. from A/C\s+""", T.ACCT, """\s+and Cr\. to\s+(?<merchant>\S+?)\.?\s+Ref"""),
+        t("bob_upi_debited_credited", "BOB", D, Instrument.UPI,
+            T.AMT, """\s+debited from A/C\s+""", T.ACCT, """\s+and (?:credited|trf) to\s+(?<merchant>\S+?)\.?\s+(?:UPI\s+)?Ref"""),
+        f("bob_upi_credit", "BOB", C, Instrument.UPI, UPI_PAYMENT,
+            """Your account is credited with\s+""", T.BARE_AMT, """\s+on\s+""", T.DATE, """[^\n]*?\s+by UPI Ref"""),
+        f("bob_upi_reversal", "BOB", C, Instrument.UPI, "Reversal",
+            """a/c no\.\s*""", T.ACCT, """\s+is credited with\s+""", T.BARE_AMT, """\s+on\s+""", T.DATE,
+            """[^\n]*?for reversal of transaction"""),
+        f("bobtxn_upi_out", "BOB", D, Instrument.UPI, UPI_PAYMENT,
+            T.AMT, """\s+transferred from A/c\s+\.*""", T.ACCT, """\s+to:UPI/"""),
+        f("bobtxn_card_charges", "BOB", D, Instrument.ACCOUNT, "Debit card charges",
+            T.AMT, """\s+transferred from A/c\s+\.*""", T.ACCT, """\s+to:DCCHG"""),
+        t("bobtxn_credit", "BOB", C, Instrument.ACCOUNT,
+            T.AMT, """\s+Credited to A/c\s+\.*""", T.ACCT, """\s+thru\s+(?:NEFT|IMPS|RTGS|UPI)\S*(?:\s+UTR\s+\S+)?\s+by\s+""",
+            """(?<merchant>[^\n]+?)\.\s*Total Bal"""),
+        f("bobtxn_cash_deposit", "BOB", C, Instrument.ACCOUNT, CASH_DEPOSIT,
+            T.AMT, """\s+Credited to A/c\s+\.*""", T.ACCT, """\s+AT ATM"""),
+        f("bobtxn_credit_other", "BOB", C, Instrument.ACCOUNT, BANK_TRANSFER,
+            T.AMT, """\s+Credited to A/c\s+\.*""", T.ACCT, """\s+from:"""),
+        f("bob_imps_credit", "BOB", C, Instrument.ACCOUNT, BANK_TRANSFER,
+            T.AMT, """\s+credited to A/C\s+""", T.ACCT, """\s+on\s+""", T.DATE, """[^\n]*?from A/C\s+\S+?\.\s*IMPS"""),
+        f("bob_atm", "BOB", D, Instrument.ACCOUNT, ATM_WITHDRAWAL,
+            T.AMT, """\s+withdrawn (?:from A/c\s+\.*""", T.ACCT, """|using Card ending with\s+\d+)\s+at ATM"""),
+        t("bobcard_spent", "BOB", D, Instrument.CARD,
+            T.AMT, """\s+is spent on your BOBCARD ending\s+""", T.ACCT, """\s+at\s+""", T.MERCHANT, """\s+on\s+""", T.DATE),
+        f("bobcard_payment", "BOB", C, Instrument.CARD, CARD_BILL_PAYMENT,
+            """Payment of\s+""", T.AMT, """\s+received for your BOBCARD ending\s+""", T.ACCT, """\s+on\s+""", T.DATE),
 
         // ---------------- ICICI ----------------
         t("icici_acct_debit", "ICICI", D, Instrument.UPI,
@@ -75,6 +148,11 @@ object BankTemplates {
         t("sbi_atm", "SBI", D, Instrument.ACCOUNT,
             T.AMT, """\s+withdrawn at\s+(?<merchant>SBI ATM)\s+\S+\s+from\s+A/c\s*""", T.ACCT,
             """\s+on\s+""", T.DATE),
+
+        f("sbi_fastag_debit", "SBI", D, Instrument.CARD, "FASTag",
+            """FASTag Acc ending with\s+\S+[\s\S]*?debited\s+""", T.AMT, """\s+(?:Toll|Parking) Charges at\s+[\s\S]*?\s+on\s+""", T.DATE),
+        f("sbi_fastag_recharge", "SBI", C, Instrument.CARD, "FASTag recharge",
+            """FASTag Customer, your wallet\s+[\s\S]*?recharged with\s+""", T.AMT),
 
         // ---------------- AXIS ----------------
         t("axis_upi_debit", "AXIS", D, Instrument.UPI,

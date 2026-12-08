@@ -16,8 +16,11 @@ Private, offline Android expense tracker. Everything below runs on the phone; th
    the extracted fields are kept. The SMS text is never written anywhere.
 5. **Store.** `TransactionRepository` writes the fields into an encrypted Room/SQLCipher DB, marked
    *uncategorised*. A SHA-256 dedupe hash stops the receiver and the inbox scan from counting one SMS twice.
-6. **Categorise.** `CategorizeWorker` runs cheapest-first: your corrections → built-in rules (ATM → Cash,
-   P2P UPI → Transfers) → merchant dictionary → cached model answer → embedding model → Uncategorised.
+6. **Categorise.** `CategorizeWorker` runs cheapest-first: your corrections → built-in rules (ATM → Cash;
+   P2P UPI, bank transfers, card-bill payments, cash deposits → Transfers) → merchant dictionary → cached model
+   answer → embedding model → Uncategorised. Payments to a shop's **QR code** name no shop ("UPI payment",
+   key `upi:<id>`), so they stay Uncategorised until you fix one; that fix then applies to every later
+   payment to the same QR code.
    The model (MiniLM, 23 MB) loads lazily in the worker, not at app start. It turns the shop name into
    384 numbers and finds the closest category *phrase* ("pathology lab", "dhaba", ...). If the best score
    is under 0.40, or less than 0.02 ahead of the runner-up, the transaction stays Uncategorised rather
@@ -74,11 +77,11 @@ non-exportable Android Keystore key. Only the wrapped bytes are stored, in app-p
 | Module | Kind | Contents |
 |---|---|---|
 | `core:model` | pure Kotlin | `RawSms`, `ParsedTxn`, enums, `Money` (paise), `Masking` |
-| `core:parsing` | pure Kotlin | `SenderId`/`BankRegistry`, `SmsFilter`, `SmsDateParser`, `BankTemplates` (HDFC, ICICI, SBI, Axis, Kotak, IDFC First, Yes, IndusInd + generic), `SmsParser`, `MerchantNormalizer`, `SmsPipeline` |
+| `core:parsing` | pure Kotlin | `SenderId`/`BankRegistry`, `SmsFilter`, `SmsDateParser`, `BankTemplates` (HDFC, ICICI, SBI incl. FASTag, Axis, Kotak, IDFC First, Yes, IndusInd, **Bank of Baroda** + generic), `SmsParser`, `MerchantNormalizer` (UPI-id classification: person / QR code / shop), `SmsPipeline` |
 | `core:categorize` | pure Kotlin | `DefaultCategories`, `MerchantDictionary` (+ `merchant_dictionary.json`), `Categorizer`, `EmbeddingProvider`, `EmbeddingCategorizer`, `WordPieceTokenizer`, `VectorMath` |
 | `core:data` | Android lib | entities, DAOs, `SpendDatabase`, `DatabaseKeyManager`, `TransactionRepository` |
 | `app` | Android app | Hilt DI, `SmsReceiver`, `SmsIngestor`, `InboxScanWorker`, `CategorizeWorker`, `SafeLog`, Compose UI |
-| `eval` | JVM app | CSV loader, locked 80/20 split, metrics report |
+| `eval` | JVM app + Python tools | CSV loader, two datasets (REAL, git-ignored; SYNTHETIC) each with a locked 80/20 split, metrics report; `eval/tools/` masks a phone SMS export and checks for leaks |
 | `core:embedding` | pure Kotlin | `MiniLmEmbeddingProvider` (ONNX Runtime, mean pooling, L2), golden vectors. Compiles against ORT's Java API; `eval` adds the JVM runtime, `app` adds `onnxruntime-android` |
 
 ## Third-party tools (all offline)
@@ -90,12 +93,42 @@ non-exportable Android Keystore key. Only the wrapped bytes are stored, in app-p
 | Storage | Room 2.8.5 + `net.zetetic:sqlcipher-android` 4.21.0 + Android Keystore |
 | Background | WorkManager 2.12 + Hilt-Work; BroadcastReceiver for `SMS_RECEIVED` |
 | DI / async | Hilt 2.61, Coroutines + Flow |
-| On-device ML | **ONNX Runtime 1.32** running the official **all-MiniLM-L6-v2 int8 ONNX** (23 MB, 384-dim, Apache-2.0, pinned revision `1110a24`, SHA-256 checked by `scripts/fetch_model.sh`) + our Kotlin WordPiece tokenizer. A chat-model fallback isn't needed: unknown-merchant accuracy is 93% vs the 70% rule |
+| On-device ML | **ONNX Runtime 1.32** running the official **all-MiniLM-L6-v2 int8 ONNX** (23 MB, 384-dim, Apache-2.0, pinned revision `1110a24`, SHA-256 checked by `scripts/fetch_model.sh`) + our Kotlin WordPiece tokenizer. Unknown-merchant accuracy: 93% on synthetic names, but 36–47% on real local shop names, which is under the 70% rule, so a chat-model fallback is now worth evaluating |
 | Eval model runner | The same ONNX file and Kotlin code on the laptop JVM, so the eval numbers are the phone's numbers (checked by golden-vector device test: cosine 1.0) |
 | Tests | JUnit 5 + Truth (JVM), Robolectric + in-memory Room, Turbine, AndroidX Test, Compose UI test, Espresso 3.7 (required on Android 17) |
 | Charts *(Weekend 4)* | Compose Canvas, no chart library |
 
-## Weekend 3 results (synthetic data — re-run on real SMS)
+## Results on real SMS (headline)
+
+462 masked SMS from one phone (Bank of Baroda, HDFC, SBI, plus shop/telecom senders), labelled by layout.
+Of these, 342 are transactions; 102 rows are a locked test split. "Before" = the Weekend 3 code, which had
+templates written from synthetic samples and no Bank of Baroda support.
+
+| Metric (locked test) | Before | After |
+|---|---|---|
+| Filter recall (transactions kept) | 46.3% | **100%** (80/80) |
+| Filter precision | 97.4% | **100%** |
+| Parse exact-match (amount + direction) | 23.8% | **100%** (80/80) |
+| Merchant match | 16.2% | **89.7%** (61/68) |
+| Category, dictionary + rules only | 20.0% | 72.7% |
+| **Category, end-to-end** | **21.8%** | **80.0%** (44/55) |
+| Model alone on shops the dictionary doesn't know | 20.0% (1/5) | 36.4% (4/11) |
+
+Train split (360 rows): end-to-end 28.0% → 87.3%, merchant 19.0% → 95.3%.
+
+- **29% of real transactions are QR-only UPI payments** (the SMS names a QR code, not a shop). They are
+  shown as "UPI payment", left Uncategorised, and not scored. Fixing one QR code fixes it for good.
+- **The 85% gate is not yet met on real data** (80% on the locked test). The weak part is the embedding model
+  on unfamiliar local shop names: 36–47% vs the 70% rule in CLAUDE.md, so by that rule the chat-model
+  fallback is now worth evaluating. The test has only 11 such rows, so this number is noisy.
+- Category labels for shops come from `eval/data/real/merchant_categories.csv`. **These are my proposals,
+  pending your review.**
+
+Synthetic set (unchanged purpose: covers the 8 template banks): end-to-end 94.9% / 95.7% (train / test)
+→ 93.6% / 95.7%. The small train drop is from policy changes: a person's UPI id now reads "UPI transfer",
+and new food phrases shift two borderline shop names.
+
+## Weekend 3 results (synthetic data)
 
 | Metric | Train (89) | Locked test (24) |
 |---|---|---|
@@ -119,7 +152,8 @@ The provider therefore embeds one text per run, which makes results independent 
 ./scripts/fetch_model.sh                         # once per machine: model + vocab, checksum-verified
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew test lint verifyNoInternetPermission   # all JVM/Robolectric tests, lint, no-network check
-./gradlew :eval:run                              # metrics on eval/data/labelled.csv (--tune, --details: train only)
+./gradlew :eval:run                              # REAL (if eval/data/real/ exists) + SYNTHETIC metrics (--tune, --details: train only)
+python3 -I eval/tools/import_sms_export.py <export.txt>   # mask a phone SMS export into eval/data/real/ (see eval/data/README.md)
 ./gradlew connectedDebugAndroidTest              # device tests (encryption, UI) — emulator running
 ./gradlew :app:assembleDebug                     # per-ABI APKs in app/build/outputs/apk/debug/
 ```
@@ -130,12 +164,13 @@ To test on the emulator, send synthetic bank SMS with
 ## Build plan status
 
 - [x] Skeleton, Gradle, git
-- [x] Parsing for 8 banks + generic (synthetic samples; **re-check against your masked real SMS**)
+- [x] Parsing for 8 banks + generic, plus Bank of Baroda, HDFC card/NEFT/IMPS/refund and SBI FASTag layouts from real SMS
 - [x] Categoriser chain + dictionary (~75 merchants) + tokenizer
 - [x] Encrypted DB, repository, monthly totals
 - [x] Eval runner with locked test split (synthetic seed of 48 rows)
 - [x] App skeleton: permission + restricted-settings guide, receiver, back-fill, list + monthly in/out
-- [ ] **W1 remainder:** label 300+ masked real SMS in `eval/data/labelled.csv`, fix templates against the train split, relock
+- [x] **W1 remainder:** 462 masked real SMS labelled (git-ignored), templates fixed against the train split, test locked
+- [ ] Review `eval/data/real/merchant_categories.csv`; then decide on the chat-model fallback for unknown shops (real: 36–47% < 70%)
 - [x] **W3:** MiniLM on device, per-phrase anchors in the DB, model-only + unknown-merchant eval. Gate 85% e2e: **passed on synthetic data (95.7% test)**
 - [ ] **W4:** dashboard (category breakdown chart), fix-a-category UI, exclude-transaction, signed release APK. Gate: installs on Android 12+
 - [ ] **W5–6:** beta with ~10 testers

@@ -23,7 +23,8 @@ object BankRegistry {
     private val HEADERS: Map<String, String> = mapOf(
         "HDFCBK" to "HDFC",
         "ICICIB" to "ICICI", "ICICIT" to "ICICI",
-        "SBIINB" to "SBI", "SBIUPI" to "SBI", "ATMSBI" to "SBI", "SBICRD" to "SBI", "CBSSBI" to "SBI",
+        "SBIINB" to "SBI", "SBIUPI" to "SBI", "ATMSBI" to "SBI", "SBICRD" to "SBI", "CBSSBI" to "SBI", "SBIBNK" to "SBI",
+        "BOBSMS" to "BOB", "BOBTXN" to "BOB", "BOBCRD" to "BOB",
         "AXISBK" to "AXIS", "AXISCC" to "AXIS",
         "KOTAKB" to "KOTAK",
         "IDFCFB" to "IDFC",

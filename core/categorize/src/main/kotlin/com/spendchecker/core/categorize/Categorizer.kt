@@ -14,7 +14,10 @@ fun interface ModelCacheLookup { fun cached(merchantKey: String, modelVersion: S
 /**
  * Stage 4: cheapest first.
  *   1. user override            (USER, 1.0)
- *   2. built-in rules           (DICTIONARY) — ATM -> cash, P2P UPI -> transfers
+ *   2. built-in rules           (DICTIONARY) — ATM -> cash; P2P UPI, bank transfers, card-bill payments,
+ *                                              cash deposits, FASTag recharges -> transfers
+ *      QR-only UPI payments ("upi:<id>", no shop name) stop here as uncategorised: nothing to match on,
+ *      so they wait for the user's fix, which then applies to every payment to that QR code
  *   3. merchant dictionary      (DICTIONARY, 1.0)
  *   4. cached model result      (MODEL)
  *   5. embedding model          (MODEL, cosine score) — debits only
@@ -35,6 +38,10 @@ class Categorizer(
 
         ruleFor(merchantKey, direction)?.let { return CategoryResult(it, CategorySource.DICTIONARY, 1f) }
 
+        if (isNameless(merchantKey) && direction == Direction.DEBIT) {
+            return CategoryResult(DefaultCategories.UNCATEGORISED, CategorySource.NONE, 0f)
+        }
+
         dictionary.categoryFor(merchantKey)?.let { cat ->
             // A refund from Amazon is income, not shopping.
             val id = if (direction == Direction.CREDIT) DefaultCategories.INCOME else cat
@@ -54,9 +61,16 @@ class Categorizer(
 
     private fun ruleFor(merchantKey: String, direction: Direction): String? = when {
         merchantKey == "atm withdrawal" && direction == Direction.DEBIT -> DefaultCategories.CASH
-        merchantKey == "upi transfer" -> DefaultCategories.TRANSFERS
+        merchantKey in TRANSFER_KEYS -> DefaultCategories.TRANSFERS
         else -> null
     }
 
-    private companion object { const val UNKNOWN_KEY = "unknown" }
+    companion object {
+        private const val UNKNOWN_KEY = "unknown"
+        /** Money moving between people or your own accounts: not spending, not income. */
+        val TRANSFER_KEYS = setOf("upi transfer", "bank transfer", "card bill payment", "cash deposit", "fastag recharge")
+
+        /** A payment the SMS names no shop for: a QR code ("upi:q12345@ybl") or no payee at all. */
+        fun isNameless(merchantKey: String) = merchantKey.startsWith("upi:") || merchantKey == "upi payment"
+    }
 }

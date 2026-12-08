@@ -42,7 +42,7 @@ class SmsParser(
         val groups = match.groups
         val amountText = group(groups, "amt") ?: group(groups, "amt2") ?: return null
         val amount = Money.parseToPaise(amountText) ?: return null
-        val merchant = group(groups, "merchant")?.trim()?.takeIf { it.isNotEmpty() }
+        val merchant = group(groups, "merchant")?.trim()?.takeIf { it.isNotEmpty() } ?: template.fixedMerchant
         return ParsedTxn(
             amountPaise = amount,
             direction = template.direction,

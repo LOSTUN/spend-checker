@@ -33,7 +33,8 @@ class StageUnitTest {
         fun `maps headers to banks`() {
             assertThat(BankRegistry.bankCodeFor("ICICIT")).isEqualTo("ICICI")
             assertThat(BankRegistry.bankCodeFor("FOOBAR")).isNull()
-            assertThat(BankRegistry.supportedBanks).hasSize(8)
+            assertThat(BankRegistry.bankCodeFor("BOBTXN")).isEqualTo("BOB")
+            assertThat(BankRegistry.supportedBanks).hasSize(9)
         }
     }
 
@@ -80,7 +81,20 @@ class StageUnitTest {
             "blinkit@hdfcbank, blinkit, Blinkit",
             "NEFT Cr-ACME TECH PVT LTD, acme tech, Acme Tech",
             "9876543210@ybl, upi transfer, UPI transfer",
-            "rahul.k@okhdfc, rahul k, Rahul K",
+            "rahul.k92@okhdfcbank, upi transfer, UPI transfer",
+            "q123456789@ybl, upi:q123456789@ybl, UPI payment",
+            "paytmqr1a2b3c4d@paytm, upi:paytmqr1a2b3c4d@paytm, UPI payment",
+            "vyapar.171234567890@hdfcbank, upi:vyapar.171234567890@hdfcbank, UPI payment",
+            "123456789012@ybl, upi:123456789012@ybl, UPI payment",
+            "sunnybakery.12345678@hdfcbank, sunnybakery, Sunnybakery",
+            "paytm-blinkit@ptybl, blinkit, Blinkit",
+            "cred.club@axisb, cred, CRED",
+            "playstore@axisbank, google play, Google Play",
+            "RAZ*Swiggy             Bangalore     IND, swiggy, Swiggy",
+            "PYU*Swiggy Food, swiggy, Swiggy",
+            "GOLDEN LEAF CAFE PR, golden leaf cafe, Golden Leaf Cafe",
+            "XXXXXX7777, bank transfer, Bank transfer",
+            "Card bill payment, card bill payment, Card bill payment",
             "OLA, ola, Ola",
             "Olafsson Bakery, olafsson bakery, Olafsson Bakery",
             "SBI ATM, atm withdrawal, ATM withdrawal",

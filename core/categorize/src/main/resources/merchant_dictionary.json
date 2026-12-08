@@ -2,23 +2,24 @@
   "version": 1,
   "entries": {
     "swiggy": "food", "zomato": "food", "domino's": "food", "mcdonald's": "food", "starbucks": "food",
-    "kfc": "food", "burger king": "food", "pizza hut": "food", "eatsure": "food", "chaayos": "food",
+    "kfc": "food", "district": "food", "burger king": "food", "pizza hut": "food", "eatsure": "food", "chaayos": "food",
     "instamart": "groceries", "blinkit": "groceries", "zepto": "groceries", "bigbasket": "groceries",
     "jiomart": "groceries", "dmart": "groceries", "more retail": "groceries", "spencers": "groceries",
     "amazon": "shopping", "flipkart": "shopping", "myntra": "shopping", "ajio": "shopping", "nykaa": "shopping",
     "meesho": "shopping", "lenskart": "shopping", "croma": "shopping", "reliance digital": "shopping",
     "decathlon": "shopping", "ikea": "shopping", "tata cliq": "shopping",
     "uber": "transport", "ola": "transport", "rapido": "transport", "indian oil": "transport",
-    "bharat petroleum": "transport", "hp petrol": "transport", "fastag": "transport", "namma metro": "transport",
+    "bharat petroleum": "transport", "hp petrol": "transport", "fastag": "transport", "namma metro": "transport", "delhi metro": "transport",
+    "debit card charges": "bills",
     "irctc": "travel", "makemytrip": "travel", "redbus": "travel", "goibibo": "travel", "indigo": "travel",
     "air india": "travel", "cleartrip": "travel", "oyo": "travel",
     "airtel": "bills", "jio": "bills", "vi": "bills", "bescom": "bills", "tata power": "bills",
-    "act fibernet": "bills", "tata play": "bills", "mahanagar gas": "bills",
-    "netflix": "entertainment", "spotify": "entertainment", "disney+ hotstar": "entertainment",
+    "act fibernet": "bills", "anthropic": "bills", "tata play": "bills", "mahanagar gas": "bills",
+    "netflix": "entertainment", "google play": "entertainment", "spotify": "entertainment", "disney+ hotstar": "entertainment",
     "bookmyshow": "entertainment", "youtube": "entertainment", "prime video": "entertainment", "pvr": "entertainment",
     "apollo pharmacy": "health", "pharmeasy": "health", "netmeds": "health", "practo": "health", "cult fit": "health",
     "nobroker": "housing", "nestaway": "housing",
     "udemy": "education", "coursera": "education", "byjus": "education", "unacademy": "education",
-    "zerodha": "investments", "groww": "investments", "upstox": "investments", "lic": "investments"
+    "cred": "transfers", "zerodha": "investments", "groww": "investments", "upstox": "investments", "lic": "investments"
   }
 }
