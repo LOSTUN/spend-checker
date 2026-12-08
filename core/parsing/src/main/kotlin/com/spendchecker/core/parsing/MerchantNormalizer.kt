@@ -15,6 +15,7 @@ import java.security.MessageDigest
  *   "RAVI MEHTA" (credit, not card) -> p2p:<hash> / Ravi Mehta     (money from a person)
  *   "q123456789@ybl"               -> upi:q123456789@ybl / UPI payment   (a shop's QR code: no name)
  *   "anandsweets.6313@hdfcbank"    -> anandsweets / Anandsweets
+ *   "govindmedicalstores@ybl"      -> govind medical stores / Govind Medical Stores
  */
 class MerchantNormalizer(private val aliases: List<Pair<String, String>> = DEFAULT_ALIASES) {
 
@@ -36,10 +37,13 @@ class MerchantNormalizer(private val aliases: List<Pair<String, String>> = DEFAU
         text = PREFIXES.replace(text, " ")
         text = text.replace(Regex("""[^A-Za-z& ]"""), " ")  // drop digits, punctuation, ref numbers
         var words = text.lowercase().split(' ').filter { it.isNotBlank() }
+        // "M/S THEOBROMA FOODS": M/S (Messrs) is not part of the name
+        if (words.size > 2 && words[0] == "m" && words[1] == "s") words = words.drop(2)
         // card networks cut names at ~22 characters, mid-word: "EFFINGUT BREWERIES   S" -> drop the stray last
         // letter. Short texts keep it: "PRIYA S" is a person's initial.
         if (vpa == null && raw.trim().length >= 20 && words.size >= 2 && words.last().length == 1 && words.last() != "&") words = words.dropLast(1)
-        val meaningful = words.filterNot { it in NOISE_WORDS }.ifEmpty { words }
+        // Split squashed ids last, so the splitter only ever adds spaces: "govindmedicalstores" -> govind medical stores
+        val meaningful = words.filterNot { it in NOISE_WORDS }.ifEmpty { words }.flatMap { WordSplitter.split(it).split(' ') }
         val cleaned = meaningful.joinToString(" ")
 
         if (cleaned.isBlank() || cleaned.replace(" ", "").length < 2) return P2P_UPI
@@ -152,7 +156,7 @@ class MerchantNormalizer(private val aliases: List<Pair<String, String>> = DEFAU
         private val GATEWAY_SUFFIX = Regex("""\.(rzp|payu|bdsi|bdpg|hypg|hyperpg|esbz|cfp|eazypay|razorpay|cashfree)\b""")
         private val BUSINESS_HINT = Regex(
             """(store|shop|mart|medical|pharma|cafe|restaurant|foods|hotel|traders|enterprise|services|llp|ltd|pvt|""" +
-                """recharge|bill|bbps|metro|parking|fuel|petrol)""",
+                """recharge|bill|bbps|metro|parking|fuel|petrol|govt|treasury)""",
         )
         /** PSP handles individuals use. A letters-and-digits id on one of these is a person. */
         private val PERSONAL_HANDLES = setOf(
@@ -175,7 +179,7 @@ class MerchantNormalizer(private val aliases: List<Pair<String, String>> = DEFAU
             "pr", "pri", "priva", "privat", "pv", "lt", "li", "limi", "limit", "e",
             "bangalore", "bengaluru", "mumbai", "gurgaon", "kar",
             // payment-gateway tags in UPI ids: "netflix2.payu", "blinkit.rzp"
-            "rzp", "payu", "bdsi", "bdpg", "hypg", "hyperpg", "esbz", "cfp", "eazypay",
+            "rzp", "payu", "bdsi", "bdpg", "hypg", "hyperpg", "esbz", "cfp", "eazypay", "cf",
         )
 
         /** needle (lowercase) -> canonical display name. Most specific first. */
@@ -197,6 +201,11 @@ class MerchantNormalizer(private val aliases: List<Pair<String, String>> = DEFAU
             "starbucks" to "Starbucks", "kfc" to "KFC",
             "apollo pharmacy" to "Apollo Pharmacy", "pharmeasy" to "PharmEasy",
             "cred club" to "CRED", "dmrc" to "Delhi Metro",
+            "theobroma" to "Theobroma", "sonyliv" to "SonyLIV", "yatra" to "Yatra", "zara" to "Zara", "gokhana" to "GoKhana",
+            "snabbit" to "Snabbit", "drinkprime" to "DrinkPrime", "eternal" to "Eternal",
+            "mybmtc" to "BMTC", "bmtc" to "BMTC", "ncrtc" to "Namo Bharat", "upgovt" to "UP Govt treasury",
+            "gpay utility" to "Google Pay recharge", "gpay insurance" to "Google Pay insurance", "bbpsbp" to "BBPS bill payment",
+            "bobcreditcards" to BankTemplates.CARD_BILL_PAYMENT,
             "sbi atm" to "ATM withdrawal", "atm" to "ATM withdrawal",
         )
     }

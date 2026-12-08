@@ -20,6 +20,10 @@
     "apollo pharmacy": "health", "pharmeasy": "health", "netmeds": "health", "practo": "health", "cult fit": "health",
     "nobroker": "housing", "nestaway": "housing",
     "udemy": "education", "coursera": "education", "byjus": "education", "unacademy": "education",
-    "cred": "transfers", "zerodha": "investments", "groww": "investments", "upstox": "investments", "lic": "investments"
+    "cred": "transfers", "zerodha": "investments", "groww": "investments", "upstox": "investments", "lic": "investments",
+    "theobroma": "food", "gokhana": "food", "eternal": "food", "sonyliv": "entertainment", "yatra": "travel",
+    "zara": "shopping", "reliance": "shopping", "snabbit": "housing", "drinkprime": "bills",
+    "bmtc": "transport", "namo bharat": "transport", "up govt treasury": "bills", "google pay recharge": "bills",
+    "google pay insurance": "investments", "bbps bill payment": "bills", "card bill payment": "transfers"
   }
 }

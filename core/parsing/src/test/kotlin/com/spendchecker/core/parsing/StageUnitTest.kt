@@ -85,7 +85,7 @@ class StageUnitTest {
             "paytmqr1a2b3c4d@paytm, upi:paytmqr1a2b3c4d@paytm, UPI payment",
             "vyapar.171234567890@hdfcbank, upi:vyapar.171234567890@hdfcbank, UPI payment",
             "123456789012@ybl, upi:123456789012@ybl, UPI payment",
-            "sunnybakery.12345678@hdfcbank, sunnybakery, Sunnybakery",
+            "sunnybakery.12345678@hdfcbank, sunny bakery, Sunny Bakery",
             "paytm-blinkit@ptybl, blinkit, Blinkit",
             "cred.club@axisb, cred, CRED",
             "playstore@axisbank, google play, Google Play",
@@ -97,6 +97,13 @@ class StageUnitTest {
             "OLA, ola, Ola",
             "Olafsson Bakery, olafsson bakery, Olafsson Bakery",
             "SBI ATM, atm withdrawal, ATM withdrawal",
+            "M S TULSI FOODS PV, tulsi foods, Tulsi Foods",
+            "rajumedicalstores@ybl, raju medical stores, Raju Medical Stores",
+            "cf.moonbeamaccessories2@cashfreensdlpb, moonbeam accessories, Moonbeam Accessories",
+            "mybmtcdqr@ybl, bmtc, BMTC",
+            "ncrtcesbz@yesbank, namo bharat, Namo Bharat",
+            "bobcreditcards.rzp@hdfcbank, card bill payment, Card bill payment",
+            "upgovt.treasury.sbiepaylite@sbi, up govt treasury, UP Govt treasury",
         )
         fun `normalises merchants`(raw: String, key: String, display: String) {
             val m = n.normalize(raw)
@@ -129,6 +136,18 @@ class StageUnitTest {
             // an app's payer id (digits, underscore) is not a person, so its cashback stays income
             assertThat(n.normalize("coolapp7_axb", Direction.CREDIT, Instrument.UPI).key)
                 .doesNotContain(MerchantNormalizer.P2P_KEY_PREFIX)
+        }
+
+        @Test
+        fun `squashed ids are split into words only when known words cover most of them`() {
+            assertThat(WordSplitter.split("fantompubbrewerykitc")).isEqualTo("fantom pub brewery kitc")
+            assertThat(WordSplitter.split("lotuswineshop")).isEqualTo("lotus wine shop")
+            assertThat(WordSplitter.split("lotuswinesggn")).isEqualTo("lotuswinesggn")  // only 5 of 13 letters are known words
+            assertThat(WordSplitter.split("hospitality")).isEqualTo("hospitality")  // one known word + leftovers: a real word
+            assertThat(WordSplitter.split("tanjorehospitality")).isEqualTo("tanjore hospitality")
+            assertThat(WordSplitter.split("bookmyshow")).isEqualTo("bookmyshow")  // a brand: mostly unknown letters
+            assertThat(WordSplitter.split("shortname")).isEqualTo("shortname")    // under 10 letters
+            assertThat(WordSplitter.split("abc123storeshop")).isEqualTo("abc123storeshop")
         }
 
         @Test

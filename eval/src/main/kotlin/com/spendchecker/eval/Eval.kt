@@ -101,7 +101,8 @@ class Evaluator(
                 (extracted?.let { "${it.txn.amountPaise} ${it.txn.direction}" } ?: "unparsed")
             if (row.merchant != null) {
                 merchantTotal++
-                if (extracted != null && extracted.merchant.display.equals(row.merchant, ignoreCase = true)) merchantHit++
+                // Spacing and case don't count: "Sarowarwinestores" and "Sarowar Wine Stores" are the same name.
+                if (extracted != null && sameName(extracted.merchant.display, row.merchant)) merchantHit++
                 else if (extracted != null) misses += "${row.id}: merchant expected '${row.merchant}' got '${extracted.merchant.display}'"
             }
             if (row.category != null) {
@@ -152,3 +153,5 @@ fun Report.format(title: String): String = """
     |QR-only payments       : $qrOnly of transactions name no shop (category not scored)
     |Avg time per SMS       : ${"%.0f".format(avgMicrosPerSms)} µs (filter+parse+normalise+categorise)
 """.trimMargin()
+
+internal fun sameName(a: String, b: String) = a.replace(" ", "").equals(b.replace(" ", ""), ignoreCase = true)

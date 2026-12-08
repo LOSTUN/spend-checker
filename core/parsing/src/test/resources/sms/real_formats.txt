@@ -125,7 +125,7 @@ Rs.200.00 Dr. from A/C XXXXXX6666 and Cr. to 9876543210@ibl. Ref:123456789012. A
 === real_bob_upi_shop_id
 sender: VM-BOBSMS-S
 received: 2026-03-19T15:00:05+05:30
-expect: txn=true amount=12000 direction=DEBIT instrument=UPI last4=6666 merchant=Sunnybakery date=2026-03-19
+expect: txn=true amount=12000 direction=DEBIT instrument=UPI last4=6666 merchant=Sunny Bakery date=2026-03-19
 Rs.120.00 Dr. from A/C XXXXXX6666 and Cr. to sunnybakery.12345678@hdfcbank. Ref:123456789012. AvlBal:Rs330.00(2026:03:19 15:00:00). Not you? Call 18005700/5000-BOB
 
 === real_bob_upi_personal_id
