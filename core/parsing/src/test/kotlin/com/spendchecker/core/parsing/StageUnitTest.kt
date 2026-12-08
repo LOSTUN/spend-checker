@@ -2,6 +2,7 @@ package com.spendchecker.core.parsing
 
 import com.google.common.truth.Truth.assertThat
 import com.spendchecker.core.model.Direction
+import com.spendchecker.core.model.Instrument
 import com.spendchecker.core.model.RawSms
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -80,8 +81,6 @@ class StageUnitTest {
             "AMZN Mktp IN, amazon, Amazon",
             "blinkit@hdfcbank, blinkit, Blinkit",
             "NEFT Cr-ACME TECH PVT LTD, acme tech, Acme Tech",
-            "9876543210@ybl, upi transfer, UPI transfer",
-            "rahul.k92@okhdfcbank, upi transfer, UPI transfer",
             "q123456789@ybl, upi:q123456789@ybl, UPI payment",
             "paytmqr1a2b3c4d@paytm, upi:paytmqr1a2b3c4d@paytm, UPI payment",
             "vyapar.171234567890@hdfcbank, upi:vyapar.171234567890@hdfcbank, UPI payment",
@@ -103,6 +102,33 @@ class StageUnitTest {
             val m = n.normalize(raw)
             assertThat(m.key).isEqualTo(key)
             assertThat(m.display).isEqualTo(display)
+        }
+
+        @Test
+        fun `each person gets their own hashed key so one fix sticks to them only`() {
+            val a = n.normalize("9876543210@ybl")
+            val b = n.normalize("rahul.k92@okhdfcbank")
+            assertThat(a.display).isEqualTo("UPI transfer")
+            assertThat(b.display).isEqualTo("UPI transfer")
+            assertThat(a.key).startsWith(MerchantNormalizer.P2P_KEY_PREFIX)
+            assertThat(a.key).doesNotContain("9876543210")
+            assertThat(a.key).isNotEqualTo(b.key)
+            assertThat(n.normalize("9876543210@ybl").key).isEqualTo(a.key)
+            assertThat(n.normalize("9876543210_ybl").key).isEqualTo(a.key)
+        }
+
+        @Test
+        fun `credits from a person's name are per-person transfers, from a company they are not`() {
+            val friend = n.normalize("R VIJAY KUMAR", Direction.CREDIT, Instrument.ACCOUNT)
+            assertThat(friend.key).startsWith(MerchantNormalizer.P2P_KEY_PREFIX)
+            assertThat(friend.display).isEqualTo("R Vijay Kumar")
+            assertThat(n.normalize("ACME LABS PVT LTD", Direction.CREDIT, Instrument.ACCOUNT).key).isEqualTo("acme labs")
+            // card credits are shop refunds; debits to a bare name may be a shop
+            assertThat(n.normalize("MOONLIGHT KITCHEN", Direction.CREDIT, Instrument.CARD).key).isEqualTo("moonlight kitchen")
+            assertThat(n.normalize("Sunshine Diagnostics", Direction.DEBIT, Instrument.UPI).key).isEqualTo("sunshine diagnostics")
+            // an app's payer id (digits, underscore) is not a person, so its cashback stays income
+            assertThat(n.normalize("coolapp7_axb", Direction.CREDIT, Instrument.UPI).key)
+                .doesNotContain(MerchantNormalizer.P2P_KEY_PREFIX)
         }
 
         @Test

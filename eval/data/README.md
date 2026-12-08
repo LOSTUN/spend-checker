@@ -20,8 +20,10 @@ Two labelled sets, each with its own locked 20% test split. Columns of both CSVs
 - `merchant = UPI payment` marks a payment to a QR code with no shop name. Its category is left blank and
   not scored. The report shows what share of transactions these are.
 - Label conventions: paying a card bill, FASTag top-ups, cash deposits and your own account-to-account moves
-  are `transfers` (otherwise spending counts twice). Refunds and cashback are `income`. Payments to a
-  person's UPI id are `UPI transfer` / `transfers`.
+  are `transfers` (otherwise spending counts twice). Refunds and cashback are `income`. Money to or from
+  a person (their UPI id, or their name on a credit) is `UPI transfer` / `transfers`. A personal-looking
+  UPI id that is really a vendor keeps merchant `UPI transfer` but gets the vendor's category; the app
+  only gets those right after the user fixes that payee once.
 
 ## Adding real SMS (stays on your laptop)
 

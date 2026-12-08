@@ -17,10 +17,13 @@ Private, offline Android expense tracker. Everything below runs on the phone; th
 5. **Store.** `TransactionRepository` writes the fields into an encrypted Room/SQLCipher DB, marked
    *uncategorised*. A SHA-256 dedupe hash stops the receiver and the inbox scan from counting one SMS twice.
 6. **Categorise.** `CategorizeWorker` runs cheapest-first: your corrections → built-in rules (ATM → Cash;
-   P2P UPI, bank transfers, card-bill payments, cash deposits → Transfers) → merchant dictionary → cached model
-   answer → embedding model → Uncategorised. Payments to a shop's **QR code** name no shop ("UPI payment",
-   key `upi:<id>`), so they stay Uncategorised until you fix one; that fix then applies to every later
-   payment to the same QR code.
+   money to or from a person, bank transfers, card-bill payments, cash deposits → Transfers) → merchant
+   dictionary → cached model answer → embedding model → Uncategorised. Payments to a shop's **QR code** name
+   no shop ("UPI payment", key `upi:<id>`), so they stay Uncategorised until you fix one; that fix then
+   applies to every later payment to the same QR code. Each **person** (UPI id, or a payer's name on a
+   credit) gets their own key `p2p:<hash>`, shown as "UPI transfer": Transfers by default, but if one
+   "person" is really a shop (a milk or breakfast vendor with a personal UPI id), fixing them once
+   re-labels only that payee. Their id is stored only as a hash.
    The model (MiniLM, 23 MB) loads lazily in the worker, not at app start. It turns the shop name into
    384 numbers and finds the closest category *phrase* ("pathology lab", "dhaba", ...). If the best score
    is under 0.40, or less than 0.02 ahead of the runner-up, the transaction stays Uncategorised rather
@@ -109,24 +112,28 @@ templates written from synthetic samples and no Bank of Baroda support.
 | Filter recall (transactions kept) | 46.3% | **100%** (80/80) |
 | Filter precision | 97.4% | **100%** |
 | Parse exact-match (amount + direction) | 23.8% | **100%** (80/80) |
-| Merchant match | 16.2% | **89.7%** (61/68) |
-| Category, dictionary + rules only | 20.0% | 72.7% |
-| **Category, end-to-end** | **21.8%** | **80.0%** (44/55) |
+| Merchant match | 16.2% | **91.0%** (61/67) |
+| Category, dictionary + rules only | 20.0% | 70.9% |
+| **Category, end-to-end** | **21.8%** | **78.2%** (43/55) |
 | Model alone on shops the dictionary doesn't know | 20.0% (1/5) | 36.4% (4/11) |
 
-Train split (360 rows): end-to-end 28.0% → 87.3%, merchant 19.0% → 95.3%.
+Train split (360 rows): end-to-end 28.0% → 84.1%, merchant 19.0% → 96.6%.
+
+Labelling policy (your review, 2026-12-09): the shop → category list was accepted as proposed; money a
+friend sends you is **Transfers**, not Income; one personal-looking UPI id that you pay most mornings is a
+vendor, labelled **Entertainment** ("Fun"). The app can't know that from the SMS, so those rows count as
+misses until you fix that payee once in the app (3 of the 55 test rows; with that one fix the test score
+would be 83.6%). The test split was re-locked for this label change; no rule was tuned on it.
 
 - **29% of real transactions are QR-only UPI payments** (the SMS names a QR code, not a shop). They are
   shown as "UPI payment", left Uncategorised, and not scored. Fixing one QR code fixes it for good.
-- **The 85% gate is not yet met on real data** (80% on the locked test). The weak part is the embedding model
+- **The 85% gate is not yet met on real data** (78% on the locked test, 84% with the one vendor fix). The weak part is the embedding model
   on unfamiliar local shop names: 36–47% vs the 70% rule in CLAUDE.md, so by that rule the chat-model
   fallback is now worth evaluating. The test has only 11 such rows, so this number is noisy.
-- Category labels for shops come from `eval/data/real/merchant_categories.csv`. **These are my proposals,
-  pending your review.**
+- Category labels for shops come from `eval/data/real/merchant_categories.csv`, reviewed by you.
 
 Synthetic set (unchanged purpose: covers the 8 template banks): end-to-end 94.9% / 95.7% (train / test)
-→ 93.6% / 95.7%. The small train drop is from policy changes: a person's UPI id now reads "UPI transfer",
-and new food phrases shift two borderline shop names.
+→ 94.9% / 95.7%. Credits from a named person are now labelled Transfers here too.
 
 ## Weekend 3 results (synthetic data)
 

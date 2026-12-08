@@ -8,10 +8,10 @@ Not You?
 Call 18002586161/SMS BLOCK UPI to 7308080808",1,500.00,DEBIT,Swiggy,food,synthetic
 hdfc_card_spent,VM-HDFCBK-S,"Spent Rs.1,299.00 On HDFC Bank Card 5678 At AMAZON PAY INDIA On 2025-01-05:14:22:10.Not You? To Block+Reissue Call 18002586161/SMS BLOCK CC 5678 to 7308080808",1,1299.00,DEBIT,Amazon,shopping,synthetic
 hdfc_salary_credit,JD-HDFCBK,"Update! INR 50,000.00 deposited in HDFC Bank A/c XX1234 on 01-JAN-25 for NEFT Cr-ACME TECH PVT LTD.Avl bal INR 75,000.00. Cheque deposits in A/C are subject to clearing",1,50000.00,CREDIT,Acme Tech,income,synthetic
-hdfc_upi_received,AX-HDFCBK,Received Rs.250.00 in your HDFC Bank A/c XX1234 from rahul.k@okhdfc on 05-01-25. UPI Ref: 412345678902,1,250.00,CREDIT,Rahul K,income,synthetic
+hdfc_upi_received,AX-HDFCBK,Received Rs.250.00 in your HDFC Bank A/c XX1234 from rahul.k@okhdfc on 05-01-25. UPI Ref: 412345678902,1,250.00,CREDIT,Rahul K,transfers,synthetic
 icici_upi_debit,AD-ICICIB,ICICI Bank Acct XX123 debited for Rs 500.00 on 05-Jan-25; SWIGGY credited. UPI:412345678903. Call 18002662 for dispute. SMS BLOCK 123 to 9215676766,1,500.00,DEBIT,Swiggy,food,synthetic
 icici_card_spent,VK-ICICIT-S,"INR 2,450.00 spent using ICICI Bank Card XX9012 on 05-Jan-25 on ZOMATO. Avl Limit: INR 47,550.00. If not you, call 1800 2662/SMS BLOCK 9012 to 9215676766",1,2450.00,DEBIT,Zomato,food,synthetic
-icici_upi_credit,AD-ICICIB,"Dear Customer, Acct XX123 is credited with Rs 1,000.00 on 05-Jan-25 from PRIYA S. UPI:412345678904-ICICI Bank.",1,1000.00,CREDIT,Priya S,income,synthetic
+icici_upi_credit,AD-ICICIB,"Dear Customer, Acct XX123 is credited with Rs 1,000.00 on 05-Jan-25 from PRIYA S. UPI:412345678904-ICICI Bank.",1,1000.00,CREDIT,Priya S,transfers,synthetic
 sbi_upi_debit,VM-SBIUPI,Dear UPI user A/C X4321 debited by 150.0 on date 05Jan25 trf to UBER INDIA Refno 412345678905. If not u? call 1800111109. -SBI,1,150.00,DEBIT,Uber,transport,synthetic
 sbi_credit,AX-SBIINB,"Dear SBI User, your A/c X4321-credited by Rs.12000 on 05Jan25 transfer from ACME TECH PVT LTD Ref No 412345678906 -SBI",1,12000.00,CREDIT,Acme Tech,income,synthetic
 sbi_atm,AD-ATMSBI,"Dear Customer, Rs.2000 withdrawn at SBI ATM S1BW000123 from A/cX4321 on 05Jan25 Transaction Number 1234 Available Balance Rs.10000 -SBI",1,2000.00,DEBIT,ATM withdrawal,cash,synthetic
@@ -32,15 +32,15 @@ axis_upi_credit,AX-AXISBK,"INR 5,000.00 credited
 A/c no. XX5555
 05-01-25, 09:00:01 IST
 UPI/P2A/412345678908/ANIL KUMAR
-Axis Bank",1,5000.00,CREDIT,Anil Kumar,income,synthetic
+Axis Bank",1,5000.00,CREDIT,Anil Kumar,transfers,synthetic
 kotak_upi_sent,JM-KOTAKB,"Sent Rs.120.00 from Kotak Bank AC X6789 to blinkit@hdfcbank on 05-01-25.UPI Ref 412345678909. Not you, https://kotak.com/KBANKT/Fraud",1,120.00,DEBIT,Blinkit,groceries,synthetic
-kotak_upi_received,JM-KOTAKB,Received Rs.800.00 in your Kotak Bank AC X6789 from neha.s@okaxis on 05-01-25.UPI Ref:412345678910.,1,800.00,CREDIT,Neha S,income,synthetic
+kotak_upi_received,JM-KOTAKB,Received Rs.800.00 in your Kotak Bank AC X6789 from neha.s@okaxis on 05-01-25.UPI Ref:412345678910.,1,800.00,CREDIT,UPI transfer,transfers,synthetic
 idfc_debit,BZ-IDFCFB,"Your A/C XXXXXXX2345 is debited by INR 650.00 on 05/01/25 10:20. New Bal: INR 9,350.00. UPI to BIGBASKET. If not done by you, call 18001888 - IDFC FIRST Bank",1,650.00,DEBIT,BigBasket,groceries,synthetic
 idfc_credit,BZ-IDFCFB,"Your A/C XXXXXXX2345 has been credited with INR 3,000.00 on 05/01/25 from SALARY ACME. New Bal: INR 12,350.00 - IDFC FIRST Bank",1,3000.00,CREDIT,Salary Acme,income,synthetic
 yes_card_spent,VM-YESBNK,"INR 1,200.00 spent on YES BANK Card X3456 @ SWIGGY INSTAMART 05-01-2025 07:30:15 PM. Avl Lmt: INR 48,800.00. SMS BLKCC 3456 to 9840909000 if not you.",1,1200.00,DEBIT,Instamart,groceries,synthetic
 yes_upi_debit,VM-YESBNK,"A/c XXXXXX7890 debited INR 300.00 on 05-01-2025 Info: UPI/412345678911/OLA. Avl Bal INR 2,700.00 -YES BANK",1,300.00,DEBIT,Ola,transport,synthetic
 indusind_debit,AD-INDUSB,"Your A/C XXXXX1122 has been debited with INR 999.00 towards UPI/412345678912/JIOMART on 05-Jan-25. Avl Bal: INR 4,001.00 - IndusInd Bank",1,999.00,DEBIT,JioMart,groceries,synthetic
-indusind_credit,AD-INDUSB,"INR 15,000.00 credited to your A/c XXXXX1122 on 05-Jan-25 by IMPS from RAVI MEHTA. Avl Bal: INR 19,001.00 - IndusInd Bank",1,15000.00,CREDIT,Ravi Mehta,income,synthetic
+indusind_credit,AD-INDUSB,"INR 15,000.00 credited to your A/c XXXXX1122 on 05-Jan-25 by IMPS from RAVI MEHTA. Avl Bal: INR 19,001.00 - IndusInd Bank",1,15000.00,CREDIT,Ravi Mehta,transfers,synthetic
 hdfc_unknown_layout_debit,AX-HDFCBK,Rs 750.00 has been debited towards your standing instruction. Ref 99887766.,1,750.00,DEBIT,Unknown,uncategorised,synthetic
 otp_hdfc,AX-HDFCBK,123456 is your OTP for txn of Rs 500.00 at AMAZON on HDFC Bank card 5678. Valid for 10 mins. Do not share OTP with anyone.,0,,,,,synthetic
 promo_loan,VM-HDFCBK-P,"Get pre-approved Personal Loan up to Rs 5,00,000 at 10.5% p.a. credited in 10 seconds. Apply now: hdfcbk.io/xyz",0,,,,,synthetic

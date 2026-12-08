@@ -20,6 +20,6 @@ class SmsPipeline(
         val decision = filter.classify(sms)
         if (decision != FilterDecision.TRANSACTION) return PipelineResult.Dropped(decision)
         val parsed = parser.parseWithTemplate(sms) ?: return PipelineResult.Unparsed
-        return PipelineResult.Extracted(parsed.txn, normalizer.normalize(parsed.txn.rawMerchant), parsed.templateId)
+        return PipelineResult.Extracted(parsed.txn, normalizer.normalize(parsed.txn.rawMerchant, parsed.txn.direction, parsed.txn.instrument), parsed.templateId)
     }
 }

@@ -150,6 +150,17 @@ class CategorizeTest {
         }
 
         @Test
+        fun `a person's key is a transfer both ways unless the user re-labels that one person`() {
+            val vendor = MerchantNormalizer.personKey("vendor42@oksbi")
+            val friend = MerchantNormalizer.personKey("friend7@okaxis")
+            assertThat(categorizer.categorize(friend, "UPI transfer", Direction.DEBIT).categoryId).isEqualTo("transfers")
+            assertThat(categorizer.categorize(friend, "UPI transfer", Direction.CREDIT).categoryId).isEqualTo("transfers")
+            val overrides = OverrideLookup { if (it == vendor) "entertainment" else null }
+            assertThat(categorizer.categorize(vendor, "UPI transfer", Direction.DEBIT, overrides).categoryId).isEqualTo("entertainment")
+            assertThat(categorizer.categorize(friend, "UPI transfer", Direction.DEBIT, overrides).categoryId).isEqualTo("transfers")
+        }
+
+        @Test
         fun `money received from a QR payment is still income`() {
             assertThat(categorizer.categorize("upi payment", "UPI payment", Direction.CREDIT).categoryId).isEqualTo("income")
         }

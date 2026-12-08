@@ -61,12 +61,14 @@ class Categorizer(
 
     private fun ruleFor(merchantKey: String, direction: Direction): String? = when {
         merchantKey == "atm withdrawal" && direction == Direction.DEBIT -> DefaultCategories.CASH
-        merchantKey in TRANSFER_KEYS -> DefaultCategories.TRANSFERS
+        merchantKey in TRANSFER_KEYS || merchantKey.startsWith(P2P_PREFIX) -> DefaultCategories.TRANSFERS
         else -> null
     }
 
     companion object {
         private const val UNKNOWN_KEY = "unknown"
+        /** One person (see MerchantNormalizer.personKey): money to or from friends and family is a transfer. */
+        private const val P2P_PREFIX = "p2p:"
         /** Money moving between people or your own accounts: not spending, not income. */
         val TRANSFER_KEYS = setOf("upi transfer", "bank transfer", "card bill payment", "cash deposit", "fastag recharge")
 
