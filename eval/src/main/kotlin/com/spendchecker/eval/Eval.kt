@@ -35,6 +35,9 @@ data class LabelledSms(
     }
 }
 
+/** Merchant label for UPI payments that name only a QR/merchant code: no shop name, so category isn't scored. */
+const val QR_ONLY_MERCHANT = "UPI payment"
+
 /** Deterministic 80/20 split by id hash: a row never moves between train and test. */
 object Split {
     fun isTest(id: String): Boolean = sha256(id)[0].toInt().and(0xff) % 5 == 0
@@ -55,6 +58,7 @@ data class Report(
     val parseExact: Ratio, val merchantMatch: Ratio,
     val categoryDictionary: Ratio, val categoryModel: Ratio, val categoryModelUnknown: Ratio,
     val categoryEndToEnd: Ratio,
+    val qrOnly: Ratio,
     val avgMicrosPerSms: Double,
     val misses: List<String> = emptyList(),
 )
@@ -75,7 +79,7 @@ class Evaluator(
         var parseHit = 0; var parseTotal = 0
         var merchantHit = 0; var merchantTotal = 0
         var dictHit = 0; var modelHit = 0; var modelTotal = 0; var unkHit = 0; var unkTotal = 0
-        var e2eHit = 0; var catTotal = 0
+        var e2eHit = 0; var catTotal = 0; var qrOnly = 0; var txnTotal = 0
         val misses = mutableListOf<String>()
         val start = System.nanoTime()
 
@@ -84,16 +88,21 @@ class Evaluator(
             val predictedTxn = result !is PipelineResult.Dropped
             when {
                 predictedTxn && row.isTxn -> tp++
-                predictedTxn && !row.isTxn -> fp++
-                !predictedTxn && row.isTxn -> fn++
+                predictedTxn && !row.isTxn -> { fp++; misses += "${row.id}: filter kept a non-transaction" }
+                !predictedTxn && row.isTxn -> { fn++; misses += "${row.id}: filter dropped a transaction (${(result as PipelineResult.Dropped).reason})" }
             }
             if (!row.isTxn) continue
+            txnTotal++
+            if (row.merchant.equals(QR_ONLY_MERCHANT, ignoreCase = true)) qrOnly++
             val extracted = result as? PipelineResult.Extracted
             parseTotal++
             if (extracted != null && extracted.txn.amountPaise == row.amountPaise && extracted.txn.direction.name == row.direction) parseHit++
+            else if (result !is PipelineResult.Dropped) misses += "${row.id}: parse expected ${row.amountPaise} ${row.direction}, got " +
+                (extracted?.let { "${it.txn.amountPaise} ${it.txn.direction}" } ?: "unparsed")
             if (row.merchant != null) {
                 merchantTotal++
                 if (extracted != null && extracted.merchant.display.equals(row.merchant, ignoreCase = true)) merchantHit++
+                else if (extracted != null) misses += "${row.id}: merchant expected '${row.merchant}' got '${extracted.merchant.display}'"
             }
             if (row.category != null) {
                 catTotal++
@@ -123,6 +132,7 @@ class Evaluator(
             categoryModel = Ratio(modelHit, modelTotal),
             categoryModelUnknown = Ratio(unkHit, unkTotal),
             categoryEndToEnd = Ratio(e2eHit, catTotal),
+            qrOnly = Ratio(qrOnly, txnTotal),
             avgMicrosPerSms = if (rows.isEmpty()) 0.0 else elapsedMicros / rows.size,
             misses = misses,
         )
@@ -139,5 +149,6 @@ fun Report.format(title: String): String = """
     |Category (model only)  : $categoryModel   [debits]
     |  ...unknown merchants : $categoryModelUnknown   [fallback rule: needs >= 70%]
     |Category (end-to-end)  : $categoryEndToEnd
+    |QR-only payments       : $qrOnly of transactions name no shop (category not scored)
     |Avg time per SMS       : ${"%.0f".format(avgMicrosPerSms)} µs (filter+parse+normalise+categorise)
 """.trimMargin()

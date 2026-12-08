@@ -13,3 +13,5 @@ eval/data/raw/
 
 # downloaded model files (scripts/fetch_model.sh)
 models/minilm/
+# real (masked) SMS used for the eval: stays on this laptop only
+eval/data/real/

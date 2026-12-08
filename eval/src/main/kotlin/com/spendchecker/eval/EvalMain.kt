@@ -8,26 +8,43 @@ import com.spendchecker.core.parsing.SmsPipeline
 import java.io.File
 import kotlin.system.exitProcess
 
+/** One labelled CSV with its own locked 20% test split. */
+data class Dataset(val name: String, val dataFile: File, val lockFile: File) {
+    lateinit var train: List<LabelledSms>
+    lateinit var test: List<LabelledSms>
+    val present get() = dataFile.exists()
+
+    /** Loads rows and checks the test-set lock. Returns false if the lock is broken. */
+    fun load(relock: Boolean): Boolean {
+        val rows = Csv.parseWithHeader(dataFile.readText()).map(LabelledSms::from)
+        val (te, tr) = rows.partition { Split.isTest(it.id) }
+        test = te; train = tr
+        val fingerprint = Split.fingerprint(test)
+        if (relock || !lockFile.exists()) {
+            lockFile.writeText("$fingerprint\n# ${test.size} test rows locked. Do not tune rules or prompts against them.\n")
+            println("[$name] locked test set: ${test.size} rows")
+        } else if (lockFile.readLines().first().trim() != fingerprint) {
+            System.err.println("[$name] locked test set has changed! Someone edited test rows. Revert, or --relock if you only added data.")
+            return false
+        }
+        return true
+    }
+}
+
 /**
- * ./gradlew :eval:run                    -> train + locked-test metrics
- * ./gradlew :eval:run --args=--relock    -> re-lock the test set (only after ADDING labelled data)
+ * ./gradlew :eval:run                    -> REAL (headline, if eval/data/real/ exists) + SYNTHETIC, train + locked test
+ * ./gradlew :eval:run --args=--relock    -> re-lock the test sets (only after ADDING labelled data)
  * ./gradlew :eval:run --args=--tune      -> grid-search model thresholds on TRAIN only
  * ./gradlew :eval:run --args=--details   -> list TRAIN misses (test misses are never printed)
+ *
+ * Real SMS live in eval/data/real/ (git-ignored, see eval/data/README.md); without them only SYNTHETIC runs.
  */
 fun main(args: Array<String>) {
-    val dataFile = File("eval/data/labelled.csv")
-    val lockFile = File("eval/data/test_set.lock")
-    val rows = Csv.parseWithHeader(dataFile.readText()).map(LabelledSms::from)
-    val (test, train) = rows.partition { Split.isTest(it.id) }
-
-    val fingerprint = Split.fingerprint(test)
-    if ("--relock" in args || !lockFile.exists()) {
-        lockFile.writeText("$fingerprint\n# ${test.size} test rows locked. Do not tune rules or prompts against them.\n")
-        println("Locked test set: ${test.size} rows")
-    } else if (lockFile.readLines().first().trim() != fingerprint) {
-        System.err.println("Locked test set has changed! Someone edited test rows. Revert, or --relock if you only added data.")
-        exitProcess(1)
-    }
+    val datasets = listOf(
+        Dataset("REAL", File("eval/data/real/labelled_real.csv"), File("eval/data/real/test_set.lock")),
+        Dataset("SYNTHETIC", File("eval/data/labelled.csv"), File("eval/data/test_set.lock")),
+    ).filter { it.present }
+    if (!datasets.all { it.load(relock = "--relock" in args) }) exitProcess(1)
 
     val dictionary = MerchantDictionary.loadDefault()
     val modelDir = File("models/minilm")
@@ -36,8 +53,9 @@ fun main(args: Array<String>) {
 
     if ("--tune" in args) {
         requireNotNull(provider) { "--tune needs the model" }
+        val train = datasets.flatMap { it.train }
         val anchors = EmbeddingCategorizer(provider).anchors
-        println("Tuning on TRAIN only (${train.size} rows). minScore x minMargin -> end-to-end accuracy")
+        println("Tuning on TRAIN only (${train.size} rows from ${datasets.joinToString { it.name }}). minScore x minMargin -> end-to-end accuracy")
         val results = buildList {
             for (score in (0..12).map { it * 0.05f }) for (margin in listOf(0f, 0.01f, 0.02f, 0.03f, 0.05f)) {
                 val m = EmbeddingCategorizer(provider, minScore = score, minMargin = margin, precomputedAnchors = anchors)
@@ -53,17 +71,20 @@ fun main(args: Array<String>) {
 
     val model = provider?.let { EmbeddingCategorizer(it) }
     val evaluator = Evaluator(SmsPipeline(), Categorizer(dictionary), model?.let { Categorizer(dictionary, it) }, model)
-    evaluator.run(train) // warm-up so timings aren't dominated by class loading
-    val trainReport = evaluator.run(train)
-    println(trainReport.format("TRAIN"))
-    if ("--details" in args) trainReport.misses.forEach { println("  miss $it") }
-    println()
-    println(evaluator.run(test).format("TEST (locked)"))
+    evaluator.run(datasets.first().train) // warm-up so timings aren't dominated by class loading
+    for (d in datasets) {
+        val trainReport = evaluator.run(d.train)
+        println(trainReport.format("${d.name} — TRAIN"))
+        if ("--details" in args) trainReport.misses.forEach { println("  miss $it") }
+        println()
+        println(evaluator.run(d.test).format("${d.name} — TEST (locked)"))
+        println()
+    }
     provider?.let {
         val start = System.nanoTime(); repeat(200) { i -> it.embed(listOf("Merchant $i")) }
-        println("\nModel latency (laptop JVM): %.2f ms per merchant".format((System.nanoTime() - start) / 1e6 / 200))
+        println("Model latency (laptop JVM): %.2f ms per merchant".format((System.nanoTime() - start) / 1e6 / 200))
     }
-    if (rows.any { it.synthetic }) {
-        println("\nNOTE: dataset contains synthetic rows — numbers are not resume-ready until real masked SMS are labelled.")
+    if (datasets.none { it.name == "REAL" }) {
+        println("\nNOTE: no real data found (eval/data/real/labelled_real.csv) — synthetic numbers only, not resume-ready.")
     }
 }

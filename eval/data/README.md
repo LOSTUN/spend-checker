@@ -1,12 +1,37 @@
 # Eval data
 
-`labelled.csv` columns: `id, sender, sms_text_masked, is_txn, amount, direction, merchant, category, source`.
+Two labelled sets, each with its own locked 20% test split. Columns of both CSVs:
+`id, sender, sms_text_masked, is_txn, amount, direction, merchant, category, source`.
 
-- **Every current row is `source=synthetic`.** Replace/extend with your own masked SMS (`source=real`):
-  mask names, phone numbers, full account numbers and UPI handles before pasting.
-- Target: 300+ rows covering the 8 banks, debits and credits, plus OTP/promo/personal messages.
-- Rows are split 80/20 by a hash of `id`; the 20% test set is fingerprinted in `test_set.lock`.
-  Never tune templates or the dictionary against test rows. After *adding* rows, run
-  `./gradlew :eval:run --args=--relock` once.
-- Categories must be ids from `DefaultCategories` (food, groceries, shopping, transport, travel, bills,
+| Set | File | In git? | Rows |
+|---|---|---|---|
+| **REAL** (headline) | `real/labelled_real.csv` | **No**: `eval/data/real/` is git-ignored | 462 masked SMS from one phone (BOB, HDFC, SBI + non-bank senders) |
+| SYNTHETIC | `labelled.csv` | yes | 113 invented SMS for the 8 template banks + 65 unknown-merchant rows |
+
+`./gradlew :eval:run` prints REAL first when `eval/data/real/labelled_real.csv` exists, otherwise SYNTHETIC only.
+
+## Rules
+
+- Rows split 80/20 by a hash of `id`; each test set is fingerprinted (`test_set.lock`, `real/test_set.lock`).
+  Never tune templates, aliases, the dictionary or category phrases against test rows. `--details` prints
+  train misses only. After *adding* rows, run `./gradlew :eval:run --args=--relock` once.
+- Categories are ids from `DefaultCategories` (food, groceries, shopping, transport, travel, bills,
   entertainment, health, housing, education, investments, cash, transfers, income, uncategorised).
+- `merchant = UPI payment` marks a payment to a QR code with no shop name. Its category is left blank and
+  not scored. The report shows what share of transactions these are.
+- Label conventions: paying a card bill, FASTag top-ups, cash deposits and your own account-to-account moves
+  are `transfers` (otherwise spending counts twice). Refunds and cashback are `income`. Payments to a
+  person's UPI id are `UPI transfer` / `transfers`.
+
+## Adding real SMS (stays on your laptop)
+
+1. Export SMS from the phone (e.g. "SMS Exporter" text format).
+2. `python3 -I eval/tools/import_sms_export.py <export.txt>` reads **only DLT business senders** (`XX-HEADER`)
+   and writes `real/raw_masked.jsonl`. It masks phone numbers, refs, UTRs and ids to 9s, keeps only the last 4
+   digits of accounts and cards, and replaces people's names with `PERSON A`, `PERSON B`… (context rules
+   plus `real/names.txt`, one personal name per line). Personal UPI ids become `personNN@handle`; shop QR
+   codes are kept. Vehicle numbers, passwords and auth codes are masked as well.
+3. `python3 -I eval/tools/check_masking.py` must print **0 unmasked digit runs**. Read its list of
+   capitalised phrases for any leftover person's name, add the name to `names.txt`, and re-run step 2.
+4. Label a sample into `real/labelled_real.csv`, reading the layout rather than the app's output, and
+   list shop → category in `real/merchant_categories.csv`.
