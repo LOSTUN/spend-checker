@@ -16,3 +16,6 @@ models/minilm/
 # real (masked) SMS used for the eval: stays on this laptop only
 eval/data/real/
 models/llm/
+
+# Release signing (real file lives in ~/.spendchecker/)
+keystore.properties

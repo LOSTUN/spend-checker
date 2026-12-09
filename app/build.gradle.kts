@@ -1,5 +1,6 @@
 import com.android.build.api.artifact.SingleArtifact
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -7,6 +8,11 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
 }
+
+// Release signing: keystore.properties (git-ignored, links to ~/.spendchecker/) holds the key path and password.
+val keystoreProps = rootProject.file("keystore.properties")
+    .takeIf { it.exists() }
+    ?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
 
 android {
     namespace = "com.spendchecker.app"
@@ -16,8 +22,8 @@ android {
         applicationId = "com.spendchecker"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // One APK per CPU type (ONNX Runtime is 26–45 MB per ABI): testers install only the arm64 one.
@@ -32,8 +38,17 @@ android {
     }
     androidResources { noCompress += "onnx" }
     sourceSets["androidTest"].assets.directories += project(":core:embedding").file("golden").path
+    signingConfigs {
+        if (keystoreProps != null) create("release") {
+            storeFile = file(keystoreProps.getProperty("storeFile"))
+            storePassword = keystoreProps.getProperty("storePassword")
+            keyAlias = keystoreProps.getProperty("keyAlias")
+            keyPassword = keystoreProps.getProperty("keyPassword")
+        }
+    }
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -154,3 +169,12 @@ tasks.register("verifyNoInternetPermission") {
     dependsOn("verifyNoInternetPermissionDebug", "verifyNoInternetPermissionRelease")
 }
 tasks.named("check") { dependsOn("verifyNoInternetPermission") }
+
+// Never hand out an unsigned (uninstallable) release APK by accident.
+tasks.matching { it.name == "packageRelease" }.configureEach {
+    doFirst {
+        if (keystoreProps == null) throw GradleException(
+            "Release signing is not set up: keystore.properties is missing. See docs/ARCHITECTURE.md (Signing)."
+        )
+    }
+}
