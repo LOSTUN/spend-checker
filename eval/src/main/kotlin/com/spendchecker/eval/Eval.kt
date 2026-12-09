@@ -60,7 +60,7 @@ data class Report(
     val categoryEndToEnd: Ratio,
     val qrOnly: Ratio,
     val avgMicrosPerSms: Double,
-    val misses: List<String> = emptyList(),
+    val misses: List<String> = emptyList(), val unknownShops: List<UnknownShop> = emptyList(),
 )
 
 /**
@@ -81,6 +81,7 @@ class Evaluator(
         var dictHit = 0; var modelHit = 0; var modelTotal = 0; var unkHit = 0; var unkTotal = 0
         var e2eHit = 0; var catTotal = 0; var qrOnly = 0; var txnTotal = 0
         val misses = mutableListOf<String>()
+        val unknown = mutableListOf<UnknownShop>()
         val start = System.nanoTime()
 
         for (row in rows) {
@@ -119,7 +120,10 @@ class Evaluator(
                         val m = model.match(display)?.categoryId ?: DefaultCategories.UNCATEGORISED
                         modelTotal++
                         if (m == row.category) modelHit++
-                        if (d.source == CategorySource.NONE) { unkTotal++; if (m == row.category) unkHit++ }
+                        if (d.source == CategorySource.NONE) {
+                            unkTotal++; if (m == row.category) unkHit++
+                            unknown += UnknownShop(row.id, display, row.category, m, e2e.categoryId)
+                        }
                     }
                 } else misses += "${row.id}: not parsed"
             }
@@ -136,6 +140,7 @@ class Evaluator(
             qrOnly = Ratio(qrOnly, txnTotal),
             avgMicrosPerSms = if (rows.isEmpty()) 0.0 else elapsedMicros / rows.size,
             misses = misses,
+            unknownShops = unknown,
         )
     }
 }
@@ -155,3 +160,6 @@ fun Report.format(title: String): String = """
 """.trimMargin()
 
 internal fun sameName(a: String, b: String) = a.replace(" ", "").equals(b.replace(" ", ""), ignoreCase = true)
+
+/** A debit whose shop the dictionary and rules can't place: what the model (or a chat model) must decide. */
+data class UnknownShop(val id: String, val display: String, val gold: String, val miniLm: String, val endToEnd: String)

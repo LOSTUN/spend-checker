@@ -72,13 +72,24 @@ fun main(args: Array<String>) {
     val model = provider?.let { EmbeddingCategorizer(it) }
     val evaluator = Evaluator(SmsPipeline(), Categorizer(dictionary), model?.let { Categorizer(dictionary, it) }, model)
     evaluator.run(datasets.first().train) // warm-up so timings aren't dominated by class loading
+    val dumpUnknown = args.indexOf("--dump-unknown").takeIf { it >= 0 }?.let { File(args[it + 1]) }
+    val dumped = mutableListOf<String>()
     for (d in datasets) {
         val trainReport = evaluator.run(d.train)
         println(trainReport.format("${d.name} — TRAIN"))
         if ("--details" in args) trainReport.misses.forEach { println("  miss $it") }
         println()
-        println(evaluator.run(d.test).format("${d.name} — TEST (locked)"))
+        val testReport = evaluator.run(d.test)
+        println(testReport.format("${d.name} — TEST (locked)"))
+        for ((split, r) in listOf("train" to trainReport, "test" to testReport)) r.unknownShops.forEach { u ->
+            dumped += listOf(d.name, split, u.id, u.display, u.gold, u.miniLm, u.endToEnd).joinToString("\t")
+        }
         println()
+    }
+    dumpUnknown?.let { f ->
+        f.parentFile?.mkdirs()
+        f.writeText((listOf("dataset\tsplit\tid\tdisplay\tgold\tminilm\te2e") + dumped).joinToString("\n", postfix = "\n"))
+        println("Wrote ${dumped.size} unknown-shop rows to $f (local only: it holds real shop names)")
     }
     provider?.let {
         val start = System.nanoTime(); repeat(200) { i -> it.embed(listOf("Merchant $i")) }

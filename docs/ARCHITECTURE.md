@@ -135,6 +135,40 @@ would be 83.6%). The test split was re-locked for this label change; no rule was
 Synthetic set (unchanged purpose: covers the 8 template banks): end-to-end 94.9% / 95.7% (train / test)
 → 94.9% / 95.7%. Credits from a named person are now labelled Transfers here too.
 
+### Round 2: unknown shops (2026-12-09)
+
+The first round had only 11 test rows for "shops the dictionary doesn't know", too few to judge the
+model. Round 2 adds one SMS for each of 144 more such shops from the same export (606 rows in all; you
+reviewed the categories: liquor/wine shops → Shopping, salons → Health, insurance → Investments; shops you
+called "miscellaneous" → Uncategorised, which the app gets right only by not guessing). Re-locked: 135 test
+rows, 40 of them unknown shops. Because this set is deliberately full of hard shops, its end-to-end score is
+lower than round 1's everyday sample and the two shouldn't be compared directly.
+
+| Locked test, round 2 set | Before | Name cleanup + category words | + chat model when MiniLM is unsure |
+|---|---|---|---|
+| Unknown shops right | 29.3% (12/41) | 32.5% (13/40) | **57.5%** (23/40) |
+| Category, end-to-end | 60.5% (52/86) | 62.8% (54/86) | **74.4%** (64/86, computed) |
+| Merchant match | 86.0% | 85.0% | – |
+
+Train split: unknown shops 39.1% → 54.0% (MiniLM) → 64.5% (with chat model); end-to-end 66.9% → 76.3%.
+
+- **Name cleanup + category words** (commit `03a469e`) mostly helped the train shops they were written
+  for; on unseen shops the gain is one row. MiniLM reads shop names poorly.
+- **Chat-model trial** (`eval/tools/llm_trial.py`, laptop only, llama.cpp + Qwen2.5 Instruct q4 GGUF): the
+  model picks one category id (output constrained by a grammar). Tried on train only, then two setups
+  chosen in advance were run once on test:
+
+  | Setup (chosen on train) | Train unknown: alone / with MiniLM | Test unknown: alone / with MiniLM | Size | Laptop time |
+  |---|---|---|---|---|
+  | Qwen2.5-0.5B + 8 invented examples | 55.6% / 64.5% | 50.0% / **57.5%** | 491 MB | ~35 ms |
+  | Qwen2.5-1.5B, no examples | 61.3% / 62.9% | 45.0% / 50.0% | 1.1 GB | ~50 ms |
+
+  "With MiniLM" = keep MiniLM's answer when it is confident, ask the chat model only when it isn't.
+  Results swing a lot with small prompt changes (the same examples help 0.5B and hurt 1.5B), so these
+  models are not dependable on their own. **No setup reaches the 70% rule**, and the end-to-end 85% gate is
+  not met (74% computed with the best setup). The best option, 0.5B + MiniLM, would grow the APK from
+  ~70 MB to ~560 MB. Nothing has been added to the app; that's your call.
+
 ## Weekend 3 results (synthetic data)
 
 | Metric | Train (89) | Locked test (24) |

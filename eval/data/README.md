@@ -37,3 +37,12 @@ Two labelled sets, each with its own locked 20% test split. Columns of both CSVs
    capitalised phrases for any leftover person's name, add the name to `names.txt`, and re-run step 2.
 4. Label a sample into `real/labelled_real.csv`, reading the layout rather than the app's output, and
    list shop → category in `real/merchant_categories.csv`.
+
+## Chat-model trial (laptop only)
+
+1. `./gradlew :eval:run --args="--dump-unknown eval/data/real/unknown_shops.tsv"` writes the shops the
+   dictionary can't place (stays in the git-ignored folder: it holds real shop names).
+2. Put a Qwen2.5 Instruct q4 GGUF in `models/llm/` (git-ignored) and `pip install llama-cpp-python` in a
+   throwaway virtualenv.
+3. `python3 eval/tools/llm_trial.py models/llm/<model>.gguf --split train [--misses] [--zero-shot]`.
+   Tune on train only; run `--split test` once for a setup chosen in advance.
