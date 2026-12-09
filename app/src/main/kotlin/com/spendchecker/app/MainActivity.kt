@@ -16,7 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.spendchecker.app.ui.PermissionScreen
 import com.spendchecker.app.ui.SpendTheme
-import com.spendchecker.app.ui.TransactionsScreen
+import com.spendchecker.app.ui.DashboardScreen
 import com.spendchecker.app.work.InboxScanWorker
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             SpendTheme {
                 if (granted) {
-                    TransactionsScreen()
+                    DashboardScreen()
                 } else {
                     PermissionScreen(
                         // If the system refused without showing a dialog, the APK is under Android's
