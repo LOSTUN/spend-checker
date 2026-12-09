@@ -139,6 +139,18 @@ class StageUnitTest {
         }
 
         @Test
+        fun `a company's UPI id on a personal handle is not a person, so salary stays income`() {
+            val salary = n.normalize("acme.payroll@icici", Direction.CREDIT, Instrument.UPI)
+            assertThat(salary.key).isEqualTo("acme payroll")
+            assertThat(salary.display).isEqualTo("Acme Payroll")
+            for (id in listOf("examplesoft.salary@okaxis", "shopkart.refund@ybl", "walletco.cashback@paytm", "fundhouse.dividend@icici")) {
+                assertThat(n.normalize(id, Direction.CREDIT, Instrument.UPI).key).doesNotContain(MerchantNormalizer.P2P_KEY_PREFIX)
+            }
+            // a friend's id on the same handle is still one person
+            assertThat(n.normalize("ravi.k92@icici", Direction.CREDIT, Instrument.UPI).key).startsWith(MerchantNormalizer.P2P_KEY_PREFIX)
+        }
+
+        @Test
         fun `squashed ids are split into words only when known words cover most of them`() {
             assertThat(WordSplitter.split("fantompubbrewerykitc")).isEqualTo("fantom pub brewery kitc")
             assertThat(WordSplitter.split("lotuswineshop")).isEqualTo("lotus wine shop")

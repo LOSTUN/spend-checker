@@ -145,7 +145,7 @@ class MerchantNormalizer(private val aliases: List<Pair<String, String>> = DEFAU
         private val COMPANY_WORDS = Regex(
             """\b(pvt|private|ltd|limited|llp|inc|corp|corporation|company|co|technologies|technology|tech|solutions|""" +
                 """services|systems|software|labs|enterprises?|traders|industries|india|bank|finance|financial|capital|""" +
-                """securities|insurance|salary|payroll|interest|refund|cashback|reversal|foods?|cafe|restaurant|stores?|""" +
+                """securities|insurance|salary|payroll|interest|dividend|refund|cashback|reversal|foods?|cafe|restaurant|stores?|""" +
                 """mart|hotel|hospitality|global|international|trust|foundation|school|college|hospital)\b""",
         )
         /** QR sticker / terminal codes issued by PhonePe, Paytm, BharatPe, HDFC Vyapar and others. */
@@ -156,7 +156,9 @@ class MerchantNormalizer(private val aliases: List<Pair<String, String>> = DEFAU
         private val GATEWAY_SUFFIX = Regex("""\.(rzp|payu|bdsi|bdpg|hypg|hyperpg|esbz|cfp|eazypay|razorpay|cashfree)\b""")
         private val BUSINESS_HINT = Regex(
             """(store|shop|mart|medical|pharma|cafe|restaurant|foods|hotel|traders|enterprise|services|llp|ltd|pvt|""" +
-                """recharge|bill|bbps|metro|parking|fuel|petrol|govt|treasury)""",
+                """recharge|bill|bbps|metro|parking|fuel|petrol|govt|treasury|""" +
+                // money companies send you: "acme.payroll@icici" is an employer, not a friend
+                """salary|payroll|refund|cashback|dividend)""",
         )
         /** PSP handles individuals use. A letters-and-digits id on one of these is a person. */
         private val PERSONAL_HANDLES = setOf(
