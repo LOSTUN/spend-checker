@@ -28,9 +28,18 @@ Private, offline Android expense tracker. Everything below runs on the phone; th
    384 numbers and finds the closest category *phrase* ("pathology lab", "dhaba", ...). If the best score
    is under 0.40, or less than 0.02 ahead of the runner-up, the transaction stays Uncategorised rather
    than guessing.
-7. **Show.** The UI observes Room `Flow`s: month chips, money in / money out, and the transaction list.
-   "Fix a category" (Weekend 4) writes `category_overrides` and re-applies it to every past transaction
-   of that merchant.
+7. **Show.** The dashboard observes Room `Flow`s: month chips, Money in / Money out, a "Where it went"
+   bar per category (tap to filter the list), and an "N payments need a category" banner.
+   - **Transfers stay out of the totals.** Categories of kind TRANSFER (Transfers, Investments) are left
+     out of Money in/out and shown on their own line, so a card bill or SIP isn't counted twice
+     (`MonthSummary`).
+   - **Fix a category** (tap a row): "All from this payee" writes `category_overrides` and re-labels
+     every past and future payment with that merchant key. "Just this one" changes one row (source USER).
+     Payees with no name or id (`upi payment`, `upi transfer`, `bank transfer`, `unknown`) only get "just
+     this one", since a rule there would hit unrelated payments. Every fix has an Undo snackbar
+     (`FixUndo` keeps the old override and each row's old category).
+   - **Count this in my totals** switch: excluded rows stay in the list greyed out, and the
+     `monthly_totals` view leaves them out.
 8. **Measure.** `./gradlew :eval:run` scores every stage on a labelled CSV, with a locked test split.
 
 ## Data flow
@@ -200,7 +209,16 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 python3 -I eval/tools/import_sms_export.py <export.txt>   # mask a phone SMS export into eval/data/real/ (see eval/data/README.md)
 ./gradlew connectedDebugAndroidTest              # device tests (encryption, UI) — emulator running
 ./gradlew :app:assembleDebug                     # per-ABI APKs in app/build/outputs/apk/debug/
+./gradlew :app:assembleRelease                   # signed, minified; testers get app-arm64-v8a-release.apk
 ```
+
+### Signing
+
+The release key lives outside the repo in `~/.spendchecker/` (`release.keystore` + `keystore.properties`,
+mode 600). The repo's `keystore.properties` is a git-ignored link to it. Without it, `packageRelease`
+stops with a clear error instead of producing an unsigned APK. **Back up both files.** If the key is lost,
+testers must uninstall (losing their data) to get updates. Check a build with
+`apksigner verify --print-certs app/build/outputs/apk/release/app-arm64-v8a-release.apk`.
 
 To test on the emulator, send synthetic bank SMS with
 `adb emu sms send AD-ICICIB "ICICI Bank Acct XX123 debited for Rs 500.00 on 05-Jan-25; SWIGGY credited. UPI:1."`.
@@ -214,7 +232,7 @@ To test on the emulator, send synthetic bank SMS with
 - [x] Eval runner with locked test split (synthetic seed of 48 rows)
 - [x] App skeleton: permission + restricted-settings guide, receiver, back-fill, list + monthly in/out
 - [x] **W1 remainder:** 462 masked real SMS labelled (git-ignored), templates fixed against the train split, test locked
-- [ ] Review `eval/data/real/merchant_categories.csv`; then decide on the chat-model fallback for unknown shops (real: 36–47% < 70%)
+- [x] Review `eval/data/real/merchant_categories.csv`; chat-model fallback trialled and not shipped (keep the app small)
 - [x] **W3:** MiniLM on device, per-phrase anchors in the DB, model-only + unknown-merchant eval. Gate 85% e2e: **passed on synthetic data (95.7% test)**
-- [ ] **W4:** dashboard (category breakdown chart), fix-a-category UI, exclude-transaction, signed release APK. Gate: installs on Android 12+
+- [x] **W4:** dashboard (category bars, transfers kept apart), fix-a-category (payee or one, with undo), exclude, signed 0.2.0 release APK (arm64 40.6 MB). Gate: **passed**. The release APK installs and runs the full flow on Android 12 (API 31) and API 37 emulators. Device tests pass on both, and Logcat shows no SMS content
 - [ ] **W5–6:** beta with ~10 testers
