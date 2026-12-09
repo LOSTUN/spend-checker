@@ -47,6 +47,16 @@ interface TransactionDao {
     )
     suspend fun applyOverride(merchantKey: String, categoryId: String, now: Long): Int
 
+    @Query("SELECT * FROM transactions WHERE merchant_key = :merchantKey")
+    suspend fun byMerchant(merchantKey: String): List<TransactionEntity>
+
+    /** Puts back a row's category exactly as it was (undo), including "not yet categorised". */
+    @Query(
+        """UPDATE transactions SET category_id = :categoryId, category_source = :source,
+           category_confidence = :confidence, categorized_at = :categorizedAt, updated_at = :now WHERE id = :id""",
+    )
+    suspend fun restoreCategory(id: Long, categoryId: String, source: CategorySource, confidence: Float, categorizedAt: Long?, now: Long)
+
     @Query("UPDATE transactions SET is_excluded = :excluded, updated_at = :now WHERE id = :id")
     suspend fun setExcluded(id: Long, excluded: Boolean, now: Long)
 
@@ -67,6 +77,8 @@ interface TransactionDao {
 interface OverrideDao {
     @Upsert suspend fun upsert(o: CategoryOverrideEntity)
     @Query("SELECT * FROM category_overrides") suspend fun getAll(): List<CategoryOverrideEntity>
+    @Query("SELECT * FROM category_overrides WHERE merchant_key = :merchantKey") suspend fun get(merchantKey: String): CategoryOverrideEntity?
+    @Query("DELETE FROM category_overrides WHERE merchant_key = :merchantKey") suspend fun delete(merchantKey: String)
 }
 
 @Dao

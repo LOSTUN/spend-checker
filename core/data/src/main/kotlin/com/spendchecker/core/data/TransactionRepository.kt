@@ -118,6 +118,45 @@ class TransactionRepository(
         }
     }
 
+    /**
+     * Fix-a-category from the app. [allFromShop] = remember it for this shop (every past and future payment to
+     * it); otherwise only this transaction changes. Returns what's needed to undo it.
+     */
+    suspend fun fixCategory(txn: TransactionEntity, categoryId: String, allFromShop: Boolean): FixUndo {
+        require(!allFromShop || canApplyToShop(txn.merchantKey)) { "this payee has no name or id to remember" }
+        val now = clock.millis()
+        return db.withTransaction {
+            val rows = if (allFromShop) txns.byMerchant(txn.merchantKey) else listOfNotNull(txns.get(txn.id))
+            val undo = FixUndo(
+                merchantKey = txn.merchantKey.takeIf { allFromShop },
+                previousOverride = if (allFromShop) db.overrideDao().get(txn.merchantKey) else null,
+                previousRows = rows.map { FixUndo.Row(it.id, it.categoryId, it.categorySource, it.categoryConfidence, it.categorizedAt) },
+            )
+            if (allFromShop) {
+                db.overrideDao().upsert(CategoryOverrideEntity(txn.merchantKey, categoryId, now))
+                txns.applyOverride(txn.merchantKey, categoryId, now)
+            } else {
+                txns.updateCategory(txn.id, categoryId, CategorySource.USER, 1f, now)
+            }
+            undo
+        }
+    }
+
+    suspend fun undoFix(undo: FixUndo) {
+        val now = clock.millis()
+        db.withTransaction {
+            undo.merchantKey?.let { key ->
+                undo.previousOverride?.let { db.overrideDao().upsert(it) } ?: db.overrideDao().delete(key)
+            }
+            undo.previousRows.forEach { r -> txns.restoreCategory(r.id, r.categoryId, r.source, r.confidence, r.categorizedAt, now) }
+        }
+    }
+
+    suspend fun transaction(id: Long): TransactionEntity? = txns.get(id)
+
+    /** "Don't count this": excluded rows stay in the list but leave every total. */
+    suspend fun setExcluded(id: Long, excluded: Boolean) = txns.setExcluded(id, excluded, clock.millis())
+
     fun observeMonth(yearMonth: String): Flow<List<TransactionEntity>> = txns.observeMonth(yearMonth)
     fun observeRecent(limit: Int = 200): Flow<List<TransactionEntity>> = txns.observeRecent(limit)
     fun observeMonths(): Flow<List<String>> = txns.observeMonths()
@@ -127,6 +166,14 @@ class TransactionRepository(
     fun yearMonth(epochMillis: Long): String = YEAR_MONTH.format(Instant.ofEpochMilli(epochMillis).atZone(zone))
 
     companion object {
+        /**
+         * Payee labels shared by many unrelated payees (no shop name, QR id or person id in the SMS): a fix
+         * on one of these can't be remembered for "the shop", only for that one transaction.
+         */
+        private val GENERIC_KEYS = setOf("upi payment", "upi transfer", "bank transfer", "unknown")
+
+        fun canApplyToShop(merchantKey: String) = merchantKey !in GENERIC_KEYS
+
         private val YEAR_MONTH = DateTimeFormatter.ofPattern("yyyy-MM")
 
         /**
@@ -139,4 +186,9 @@ class TransactionRepository(
                 .joinToString("") { "%02x".format(it) }
         }
     }
+}
+
+/** Everything a fix-a-category changed, so the Undo button can put it back exactly. */
+data class FixUndo(val merchantKey: String?, val previousOverride: CategoryOverrideEntity?, val previousRows: List<Row>) {
+    data class Row(val id: Long, val categoryId: String, val source: CategorySource, val confidence: Float, val categorizedAt: Long?)
 }

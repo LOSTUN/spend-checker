@@ -188,6 +188,73 @@ class TransactionRepositoryTest {
     }
 
     @Test
+    fun `fix just this one changes only that row and is not remembered`() = runTest {
+        val categorizer = Categorizer(MerchantDictionary.loadDefault())
+        val a = repo.record(txn(), swiggy)!!
+        val b = repo.record(txn(), swiggy)!!
+        repo.categorizePending(categorizer, null)
+        repo.fixCategory(db.transactionDao().get(a)!!, "groceries", allFromShop = false)
+        assertThat(db.transactionDao().get(a)!!.categoryId).isEqualTo("groceries")
+        assertThat(db.transactionDao().get(a)!!.categorySource).isEqualTo(CategorySource.USER)
+        assertThat(db.transactionDao().get(b)!!.categoryId).isEqualTo("food")
+        assertThat(db.overrideDao().getAll()).isEmpty()
+    }
+
+    @Test
+    fun `undo puts back every row and the previous override exactly`() = runTest {
+        val categorizer = Categorizer(MerchantDictionary.loadDefault())
+        val a = repo.record(txn(), swiggy)!!
+        repo.categorizePending(categorizer, null)
+        val pending = repo.record(txn(), swiggy)!!                // not categorised yet
+        repo.setCategoryForMerchant("swiggy", "shopping")         // an older fix
+        repo.fixCategory(db.transactionDao().get(pending)!!, "food", allFromShop = false)
+        val before = listOf(a, pending).map { db.transactionDao().get(it)!! }
+
+        val undo = repo.fixCategory(db.transactionDao().get(a)!!, "groceries", allFromShop = true)
+        assertThat(db.overrideDao().get("swiggy")!!.categoryId).isEqualTo("groceries")
+        repo.undoFix(undo)
+
+        assertThat(db.overrideDao().get("swiggy")!!.categoryId).isEqualTo("shopping")
+        listOf(a, pending).zip(before).forEach { (id, old) ->
+            val row = db.transactionDao().get(id)!!
+            assertThat(row.categoryId).isEqualTo(old.categoryId)
+            assertThat(row.categorySource).isEqualTo(old.categorySource)
+            assertThat(row.categorizedAt).isEqualTo(old.categorizedAt)
+        }
+    }
+
+    @Test
+    fun `undo of a first fix removes the remembered choice`() = runTest {
+        val a = repo.record(txn(), swiggy)!!
+        val undo = repo.fixCategory(db.transactionDao().get(a)!!, "groceries", allFromShop = true)
+        repo.undoFix(undo)
+        assertThat(db.overrideDao().getAll()).isEmpty()
+        assertThat(db.transactionDao().get(a)!!.categorizedAt).isNull()  // goes back to the categoriser queue
+    }
+
+    @Test
+    fun `payees without a name or id can only be fixed one at a time`() = runTest {
+        val qr = repo.record(txn(), NormalizedMerchant("upi:q123456789@ybl", "UPI payment"))!!
+        val generic = repo.record(txn(), NormalizedMerchant("upi payment", "UPI payment"))!!
+        assertThat(TransactionRepository.canApplyToShop("upi:q123456789@ybl")).isTrue()
+        assertThat(TransactionRepository.canApplyToShop("upi payment")).isFalse()
+        assertThat(TransactionRepository.canApplyToShop("bank transfer")).isFalse()
+        repo.fixCategory(db.transactionDao().get(qr)!!, "food", allFromShop = true)
+        val failure = runCatching { repo.fixCategory(db.transactionDao().get(generic)!!, "food", allFromShop = true) }
+        assertThat(failure.exceptionOrNull()).isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    @Test
+    fun `excluded transactions leave the monthly totals`() = runTest {
+        val a = repo.record(txn(amount = 10_000), swiggy)!!
+        repo.record(txn(amount = 2_000), swiggy)
+        repo.setExcluded(a, true)
+        assertThat(db.transactionDao().monthlyTotals("2025-01").single().totalPaise).isEqualTo(2_000)
+        repo.setExcluded(a, false)
+        assertThat(db.transactionDao().monthlyTotals("2025-01").single().totalPaise).isEqualTo(12_000)
+    }
+
+    @Test
     fun `deleting a custom category moves its transactions to uncategorised`() = runTest {
         db.categoryDao().upsertAll(listOf(CategoryEntity("pets", "Pets", "EXPENSE", "pets", "#000000", 99, false, "pet food")))
         val id = repo.record(txn(), NormalizedMerchant("supertails", "Supertails"))!!
