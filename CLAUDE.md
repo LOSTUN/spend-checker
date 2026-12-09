@@ -26,7 +26,8 @@ Full product spec (PRD): docs/PRD.md — read it before starting any new feature
   all-MiniLM-L6-v2 int8 ONNX file (no official LiteRT build exists). Fetch it with `scripts/fetch_model.sh`.
 - Categorisation model: small embedding model + nearest-category match (decided): MiniLM, one anchor
   vector per category phrase, thresholds tuned on the eval train split.
-  Chat model is a fallback ONLY if the eval scores under 70% on unknown merchants.
+  Chat model fallback: trialled 2026-12-09 (Qwen2.5 0.5B/1.5B, `eval/tools/llm_trial.py`), still under 70%
+  on unknown merchants and +490 MB APK, so NOT shipped (user decision). Revisit only if beta feedback asks.
 - Dependency injection: Hilt. Async: coroutines + Flow.
 
 ## Pipeline (keep stages separate and unit-testable)

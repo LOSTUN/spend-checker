@@ -167,7 +167,10 @@ Train split: unknown shops 39.1% → 54.0% (MiniLM) → 64.5% (with chat model);
   Results swing a lot with small prompt changes (the same examples help 0.5B and hurt 1.5B), so these
   models are not dependable on their own. **No setup reaches the 70% rule**, and the end-to-end 85% gate is
   not met (74% computed with the best setup). The best option, 0.5B + MiniLM, would grow the APK from
-  ~70 MB to ~560 MB. Nothing has been added to the app; that's your call.
+  ~70 MB to ~560 MB.
+- **Decision (2026-12-09): no chat model in the app.** Keep the APK small; unknown shops stay
+  Uncategorised until the user fixes them once (a fix covers every later payment to that shop). Revisit if
+  beta testers report too many uncategorised shops. The trial script stays for that.
 
 ## Weekend 3 results (synthetic data)
 
