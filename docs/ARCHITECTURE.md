@@ -9,7 +9,9 @@ Private, offline Android expense tracker. Everything below runs on the phone; th
    Store on Android 13+ can hit "restricted settings"; the app then shows a 4-step guide and a button to
    App info.
 2. **Back-fill.** `InboxScanWorker` reads the last 180 days of inbox SMS once, then only newer ones
-   (cursor stored in `scan_state`).
+   (cursor stored in `scan_state`). The first read shows a loading screen with a live count
+   (`setProgress`); later launches go straight to the dashboard, whose header says
+   "Updated 4:27 PM · 3 new payments" (`last_scan_at`, `last_scan_new`).
 3. **Live.** `SmsReceiver` gets every new SMS within seconds.
 4. **In-memory pipeline.** Each SMS goes filter → parser → merchant normaliser. Non-transactions (OTP,
    promos, mandates, failed transactions, personal texts) are dropped right away. For transactions only
@@ -18,7 +20,7 @@ Private, offline Android expense tracker. Everything below runs on the phone; th
    *uncategorised*. A SHA-256 dedupe hash stops the receiver and the inbox scan from counting one SMS twice.
 6. **Categorise.** `CategorizeWorker` runs cheapest-first: your corrections → built-in rules (ATM → Cash;
    money to or from a person, bank transfers, card-bill payments, cash deposits → Transfers) → merchant
-   dictionary → cached model answer → embedding model → Uncategorised. Payments to a shop's **QR code** name
+   dictionary → **learned from your fixes** → cached model answer → embedding model → Uncategorised. Payments to a shop's **QR code** name
    no shop ("UPI payment", key `upi:<id>`), so they stay Uncategorised until you fix one; that fix then
    applies to every later payment to the same QR code. Each **person** (UPI id, or a payer's name on a
    credit) gets their own key `p2p:<hash>`, shown as "UPI transfer": Transfers by default, but if one
@@ -28,8 +30,20 @@ Private, offline Android expense tracker. Everything below runs on the phone; th
    384 numbers and finds the closest category *phrase* ("pathology lab", "dhaba", ...). If the best score
    is under 0.40, or less than 0.02 ahead of the runner-up, the transaction stays Uncategorised rather
    than guessing.
-7. **Show.** The dashboard observes Room `Flow`s: month chips, Money in / Money out, a "Where it went"
-   bar per category (tap to filter the list), and an "N payments need a category" banner.
+   **Learning from fixes** (`PersonalLearner`, source LEARNED): (a) a shop whose name is close
+   (cosine ≥ 0.40) to a shop you fixed takes that category, so fixing "Gupta Kirana" also covers "Sharma
+   Kirana"; (b) otherwise a small logistic layer (`LearnedHead`, ~25 KB: name embedding + payment mode +
+   UPI handle + amount band) answers if it is ≥ 0.4 sure. It is pretrained on **public data only**
+   (dictionary brands + invented examples in `learn_pretrain.json`) and rebuilt on the phone from your
+   fixes after every fix or undo (well under a second); every guessed row is then re-checked. Your own
+   fixes are never changed by it.
+7. **Show.** The dashboard observes Room `Flow`s: month switcher, a "Spent in <month>" card (with the
+   change from last month), Money in and Transfers & investing cards, "Where it went" per category,
+   "Spent via" per payment mode (credit card / debit card / card / UPI / net banking / ATM / AutoPay), and
+   the payments grouped by day. Every number is tappable and shows exactly the payments behind it
+   (`ListFilter`). The "N payments need a category" list is sorted biggest payee first. Tapping a payment
+   opens its details: paid to / received from (full UPI id or card merchant text), paid with, account
+   ••last4, time, SMS sender, and how the category was decided. Light and dark themes.
    - **Transfers stay out of the totals.** Categories of kind TRANSFER (Transfers, Investments) are left
      out of Money in/out and shown on their own line, so a card bill or SIP isn't counted twice
      (`MonthSummary`).
@@ -59,7 +73,7 @@ Private, offline Android expense tracker. Everything below runs on the phone; th
      5 TransactionRepository.record()  → transactions (category = uncategorised)
                          │
        CategorizeWorker  ▼
-     4 Categorizer: override → rules → dictionary → model cache → embedding → uncategorised
+     4 Categorizer: override → rules → dictionary → learned (fixes) → model cache → embedding → uncategorised
                          │
        Room Flow ────────▼──► Compose UI (month totals, list, fix-a-category)
 ```
@@ -71,14 +85,17 @@ Money is `Long` paise. Times are epoch millis. `year_month` is computed in the d
 | Table | What it holds |
 |---|---|
 | `categories` | id (slug PK), name (unique), kind EXPENSE/INCOME/TRANSFER, icon, color_hex, sort_order, is_system, description (the embedding anchor text) |
-| `transactions` | id, dedupe_hash (unique), amount_paise, direction, instrument, account_last4, bank_code, sender_id, merchant_key, merchant_display, occurred_at, received_at, year_month, category_id → categories (SET DEFAULT 'uncategorised'), category_source USER/DICTIONARY/MODEL/NONE, category_confidence, is_excluded, categorized_at, created_at, updated_at |
+| `transactions` | id, dedupe_hash (unique), amount_paise, direction, instrument, account_last4, bank_code, sender_id, merchant_key, merchant_display, occurred_at, received_at, year_month, category_id → categories (SET DEFAULT 'uncategorised'), category_source USER/DICTIONARY/MODEL/NONE/LEARNED, category_confidence, is_excluded, categorized_at, created_at, updated_at, payment_mode, payee_id (v2) |
 | `category_overrides` | merchant_key PK → category_id (CASCADE), updated_at |
 | `merchant_category_cache` | merchant_key PK → category_id, confidence, model_version |
 | `category_anchor_embeddings` | category_id PK, model_version (= model + phrase hash), vector BLOB (one 384-float vector per phrase, back-to-back). Recomputed automatically when the model or phrases change |
-| `scan_state` | key/value: `last_sms_id`, `last_scan_at` |
+| `scan_state` | key/value: `last_sms_id`, `last_scan_at`, `last_scan_new` |
 | view `monthly_totals` | year_month, direction, category_id, total_paise, txn_count (excludes `is_excluded`) |
 
-Schema JSON is exported to `core/data/schemas/` for migrations.
+Schema JSON is exported to `core/data/schemas/` for migrations. **v1 → v2** (app 0.3.0) is a Room
+AutoMigration: it adds `payment_mode` and `payee_id`, fills the mode from `instrument`, and clears
+`last_sms_id` so the next scan re-reads 180 days once; already-stored payments only get the two new
+fields (matched by `dedupe_hash`), so categories, fixes and exclusions survive an update (`MigrationTest`).
 
 **Encryption.** On first launch a random 32-byte passphrase is generated and wrapped with AES-GCM using a
 non-exportable Android Keystore key. Only the wrapped bytes are stored, in app-private prefs.
@@ -90,7 +107,7 @@ non-exportable Android Keystore key. Only the wrapped bytes are stored, in app-p
 |---|---|---|
 | `core:model` | pure Kotlin | `RawSms`, `ParsedTxn`, enums, `Money` (paise), `Masking` |
 | `core:parsing` | pure Kotlin | `SenderId`/`BankRegistry`, `SmsFilter`, `SmsDateParser`, `BankTemplates` (HDFC, ICICI, SBI incl. FASTag, Axis, Kotak, IDFC First, Yes, IndusInd, **Bank of Baroda** + generic), `SmsParser`, `MerchantNormalizer` (UPI-id classification: person / QR code / shop), `SmsPipeline` |
-| `core:categorize` | pure Kotlin | `DefaultCategories`, `MerchantDictionary` (+ `merchant_dictionary.json`), `Categorizer`, `EmbeddingProvider`, `EmbeddingCategorizer`, `WordPieceTokenizer`, `VectorMath` |
+| `core:categorize` | pure Kotlin | `DefaultCategories`, `MerchantDictionary` (+ `merchant_dictionary.json`), `Categorizer`, `PersonalLearner` + `LearnedHead` (+ `learn_pretrain.json`), `EmbeddingProvider`, `EmbeddingCategorizer`, `WordPieceTokenizer`, `VectorMath` |
 | `core:data` | Android lib | entities, DAOs, `SpendDatabase`, `DatabaseKeyManager`, `TransactionRepository` |
 | `app` | Android app | Hilt DI, `SmsReceiver`, `SmsIngestor`, `InboxScanWorker`, `CategorizeWorker`, `SafeLog`, Compose UI |
 | `eval` | JVM app + Python tools | CSV loader, two datasets (REAL, git-ignored; SYNTHETIC) each with a locked 80/20 split, metrics report; `eval/tools/` masks a phone SMS export and checks for leaks |
@@ -181,6 +198,27 @@ Train split: unknown shops 39.1% → 54.0% (MiniLM) → 64.5% (with chat model);
   Uncategorised until the user fixes them once (a fix covers every later payment to that shop). Revisit if
   beta testers report too many uncategorised shops. The trial script stays for that.
 
+### Round 3: model bake-off and learning from fixes (2026-12-10)
+
+- **Bake-off** (`docs/MODEL_BAKEOFF.md`, `eval/tools/model_bakeoff.py`): no chat model fits a 120 MB
+  APK (smallest +253 MB; best, Llama-3.2-1B + MiniLM, 75.6% end-to-end for +808 MB). Best within budget:
+  **bge-small-en-v1.5**, unknown shops 50.0% vs 32.5% for +11 MB (not swapped in yet).
+- **Learning simulation** (`./gradlew :eval:run --args=--learn-sim`): REAL payments replayed in date order,
+  each predicted before a simulated user fixes it. Uses the app's own `Categorizer` + `PersonalLearner`.
+  Settings chosen on train (tau 0.40, gate 0.4); the locked test replayed once.
+
+  | | Train all | Test all | Test unknown shops | Test fixes needed |
+  |---|---|---|---|---|
+  | 0.2: exact-payee fixes only | 80.9% | 65.1% | 33.3% | 30 |
+  | + memory of similar shops | 82.2% | 67.4% | 38.5% | 28 |
+  | + memory + learned layer | 81.2% | 70.9% | 46.2% | 25 |
+  | **+ public pretraining (0.3.0)** | **83.9%** | **73.3%** | **51.3%** | **23** |
+  | (pretrained on your own labels; not shipped) | 84.9%* | 80.2% | 66.7% | 17 |
+
+  \* 2-fold. Before any fix the learner is about neutral (REAL e2e test 62.8% → 65.1%, train 76.3% →
+  75.6%); its gain comes from fixes. Pretraining on personal labels was better but would ship weights
+  derived from one person's SMS to testers, so 0.3.0 uses public data only (your decision, 2026-12-10).
+
 ## Weekend 3 results (synthetic data)
 
 | Metric | Train (89) | Locked test (24) |
@@ -206,6 +244,8 @@ The provider therefore embeds one text per run, which makes results independent 
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew test lint verifyNoInternetPermission   # all JVM/Robolectric tests, lint, no-network check
 ./gradlew :eval:run                              # REAL (if eval/data/real/ exists) + SYNTHETIC metrics (--tune, --details: train only)
+./gradlew :eval:run --args=--learn-sim           # replay REAL in date order: fixes vs memory vs learned layer
+./gradlew :eval:run --args=--export-pretrain     # rewrite learn_pretrain.json from the synthetic TRAIN split
 python3 -I eval/tools/import_sms_export.py <export.txt>   # mask a phone SMS export into eval/data/real/ (see eval/data/README.md)
 ./gradlew connectedDebugAndroidTest              # device tests (encryption, UI) — emulator running
 ./gradlew :app:assembleDebug                     # per-ABI APKs in app/build/outputs/apk/debug/
@@ -235,4 +275,7 @@ To test on the emulator, send synthetic bank SMS with
 - [x] Review `eval/data/real/merchant_categories.csv`; chat-model fallback trialled and not shipped (keep the app small)
 - [x] **W3:** MiniLM on device, per-phrase anchors in the DB, model-only + unknown-merchant eval. Gate 85% e2e: **passed on synthetic data (95.7% test)**
 - [x] **W4:** dashboard (category bars, transfers kept apart), fix-a-category (payee or one, with undo), exclude, signed 0.2.0 release APK (arm64 40.6 MB). Gate: **passed**. The release APK installs and runs the full flow on Android 12 (API 31) and API 37 emulators. Device tests pass on both, and Logcat shows no SMS content
+- [x] **0.3.0:** tappable totals, payment details with full payee id, "Spent via" by payment mode, DB v2
+  migration (data kept on update), loading screen + "Updated" line, redesign with dark mode, model
+  bake-off, learning from fixes (public pretraining), needs-a-category sorted by impact
 - [ ] **W5–6:** beta with ~10 testers
