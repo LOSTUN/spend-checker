@@ -49,7 +49,10 @@ import com.spendchecker.core.model.Money
  * Every number here comes from [com.spendchecker.core.data.MonthComparison]; tapping a line opens its payments.
  */
 @Composable
-internal fun InsightsTab(month: String, s: InsightsUiState, padding: PaddingValues, onMonth: (String) -> Unit, onOpen: (ListFilter) -> Unit) {
+internal fun InsightsTab(
+    month: String, s: InsightsUiState, ai: AiCardState, aiActions: AiActions,
+    padding: PaddingValues, onMonth: (String) -> Unit, onOpen: (ListFilter) -> Unit,
+) {
     val c = s.comparison?.takeIf { it.month == month }
     LazyColumn(
         Modifier.fillMaxSize().testTag("insights_list"),
@@ -60,6 +63,7 @@ internal fun InsightsTab(month: String, s: InsightsUiState, padding: PaddingValu
             item { Section("Last ${s.trend.size} months") { TrendChart(s.trend, month, onMonth) } }
         }
         if (c == null) return@LazyColumn
+        item { AiSummaryCard(ai, aiActions) }
         item {
             Section("What changed vs ${Insights.monthName(c.previousMonth)}") {
                 s.highlights.forEach { h -> HighlightRow(h, onOpen) }

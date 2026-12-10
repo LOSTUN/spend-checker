@@ -123,4 +123,27 @@ class MonthComparisonTest {
         val points = MonthTrend.from("2026-12", 3, totals, categories)
         assertThat(points).containsExactly(MonthPoint("2026-10", 500_00), MonthPoint("2026-11", 0), MonthPoint("2026-12", 900_00)).inOrder()
     }
+
+    @Test
+    fun `AI facts carry the comparison's numbers but never a UPI handle or long number`() {
+        val nov = listOf(t("2026-11", 4, "food", 500))
+        val dec = listOf(
+            t("2026-12", 3, "food", 800, key = "swiggy", name = "Swiggy"),
+            t("2026-12", 4, "food", 200, key = "swiggy", name = "Swiggy"),
+            t("2026-12", 5, "food", 100, key = "swiggy", name = "Swiggy"),
+            t("2026-12", 6, "shopping", 5000, key = "q", name = "someone@okaxis"),
+            t("2026-12", 7, "health", 300, key = "p", name = "9876543210"),
+        )
+        val f = MonthFactsMapper.from(compare(dec, nov, today = "2026-12-11", seen = setOf("old")))
+        assertThat(f.monthName).isEqualTo("December 2026")
+        assertThat(f.throughDay).isEqualTo(11)
+        assertThat(f.outPaise).isEqualTo(6400_00)
+        assertThat(f.previousOutPaise).isEqualTo(500_00)
+        assertThat(f.categories.first().name).isEqualTo("Shopping")
+        assertThat(f.frequentPayees.single().name).isEqualTo("Swiggy")
+        assertThat(f.biggest!!.payee).isEqualTo("one payee")
+        val prompt = com.spendchecker.core.llm.InsightPrompt.user(f)
+        assertThat(prompt).doesNotContain("@")
+        assertThat(prompt).doesNotContain("9876543210")
+    }
 }

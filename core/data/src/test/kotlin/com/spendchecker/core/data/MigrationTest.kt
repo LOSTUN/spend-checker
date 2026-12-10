@@ -8,7 +8,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** v1 (0.2.0) -> v2 (0.3.0): every payment, fix and exclusion survives the update. */
+/** Each update keeps every payment, fix and exclusion: v1 (0.2.0) -> v2 (0.3.0) -> v3 (0.4.0). */
 @RunWith(RobolectricTestRunner::class)
 class MigrationTest {
 
@@ -49,6 +49,20 @@ class MigrationTest {
                 val keys = buildList { while (c.moveToNext()) add(c.getString(0)) }
                 assertThat(keys).containsExactly("last_scan_at")  // cursor gone: next scan catches up once
             }
+        }
+    }
+
+    @Test
+    fun `v2 to v3 adds the AI summary table and keeps everything else`() {
+        helper.createDatabase(DB, 2).use { db ->
+            db.execSQL("INSERT INTO category_overrides VALUES ('shop','groceries',1)")
+            db.execSQL("INSERT INTO scan_state VALUES ('last_scan_at','42')")
+        }
+        helper.runMigrationsAndValidate(DB, 3, true).use { db ->
+            db.query("SELECT COUNT(*) FROM category_overrides").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(1) }
+            db.query("SELECT value FROM scan_state").use { c -> c.moveToFirst(); assertThat(c.getString(0)).isEqualTo("42") }
+            db.execSQL("INSERT INTO month_insight VALUES ('2026-12','h','qwen3-0.6b-int8','s','t1\nt2',1)")
+            db.query("SELECT tips FROM month_insight").use { c -> c.moveToFirst(); assertThat(c.getString(0)).isEqualTo("t1\nt2") }
         }
     }
 

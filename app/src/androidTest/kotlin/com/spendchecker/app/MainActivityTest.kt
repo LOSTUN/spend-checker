@@ -50,4 +50,14 @@ class MainActivityTest {
         compose.onNodeWithTag("chip_all").performClick()
         compose.onNodeWithTag("chip_all").assertIsSelected()
     }
+
+    /** Without the AI model, Insights explains how to add it; nothing else depends on it. */
+    @Test
+    fun insightsOffersTheOptionalAiModel() {
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("money_in")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("tab_insights").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("ai_card")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("ai_add").assertExists()
+        compose.onNodeWithText("Add AI model").assertExists()
+    }
 }

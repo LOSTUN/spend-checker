@@ -200,6 +200,12 @@ class FactGuard(private val facts: MonthFacts) {
         val s = sentence.lowercase()
         if (FOREIGN.containsMatchIn(sentence)) return false
         if (BAD_ADVICE.containsMatchIn(s)) return false
+        // "Money in was a bit under my spending" when it was more (seen on the phone): check in vs out.
+        if (MONEY_IN.containsMatchIn(s) && facts.inPaise > 0) {
+            val saysLess = IN_BELOW.containsMatchIn(s)
+            val saysMore = IN_ABOVE.containsMatchIn(s)
+            if (saysLess != saysMore && saysLess != (facts.inPaise < facts.outPaise)) return false
+        }
         val says = when {
             UP.containsMatchIn(s) && !DOWN.containsMatchIn(s) -> 1
             DOWN.containsMatchIn(s) && !UP.containsMatchIn(s) -> -1
@@ -217,6 +223,9 @@ class FactGuard(private val facts: MonthFacts) {
         val UP = Regex("\\b(increase[ds]?|rose|risen|rise|rising|higher|grew|growth|went up|up by|up from|more than)\\b")
         val DOWN = Regex("\\b(decrease[ds]?|reduc(ed|tion|tions)|dropp?ed|drop|fell|lower|declin\\w*|went down|down by|down from|less than|saved)\\b")
         val OVERALL = Regex("\\b(spending|spent|expenses|expenditure|this month|overall|total)\\b")
+        val MONEY_IN = Regex("\\b(money in|income|earned|earning|salary)\\b")
+        val IN_BELOW = Regex("\\b(under|below|less than|short of|didn't cover|did not cover|not enough)\\b")
+        val IN_ABOVE = Regex("\\b(over|above|more than|covered|cover|enough|exceed\\w*)\\b")
         val BAD_ADVICE = Regex("\\b(us(e|ing)|switch(ing)? to|get|take) (a |another |your )?(credit card|loan)|\\binvest(ed|ing|ments?)? in\\b|\\bborrow")
     }
 }

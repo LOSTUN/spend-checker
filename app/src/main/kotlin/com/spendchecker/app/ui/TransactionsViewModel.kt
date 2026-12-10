@@ -2,7 +2,12 @@ package com.spendchecker.app.ui
 
 import android.content.Context
 import androidx.lifecycle.ViewModel
+import android.net.Uri
+import com.spendchecker.app.ml.LlmStore
 import com.spendchecker.app.work.CategorizeWorker
+import com.spendchecker.app.work.InsightWorker
+import com.spendchecker.core.data.MonthFactsMapper
+import com.spendchecker.core.data.MonthInsightEntity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.lifecycle.viewModelScope
 import com.spendchecker.app.work.ScanStatus
@@ -59,6 +64,19 @@ data class InsightsUiState(
     val tips: List<Tip> = emptyList(),
 )
 
+/**
+ * The AI summary card for the chosen month. [writing] = tokens written so far while the worker runs.
+ * [stale] = a summary exists but the numbers changed since (a fix, a new payment): it can be rewritten.
+ * An insight with an empty summary means the model's answer failed the checks; the card says so.
+ */
+data class AiCardState(
+    val model: LlmStore.Status = LlmStore.Status.None,
+    val insight: MonthInsightEntity? = null,
+    val stale: Boolean = false,
+    val writing: Int? = null,
+    val hasSpending: Boolean = false,
+)
+
 private const val TREND_MONTHS = 6
 
 internal val UNCATEGORISED_FILTER = ListFilter.Category(DefaultCategories.UNCATEGORISED)
@@ -72,6 +90,7 @@ class TransactionsViewModel @Inject constructor(
     private val repository: TransactionRepository,
     scanStatusSource: ScanStatusSource,
     @ApplicationContext private val appContext: Context,
+    private val llmStore: LlmStore,
 ) : ViewModel() {
 
     /** Loading screen on the first scan; "Updated 4:21 PM · 3 new payments" afterwards. */
@@ -124,6 +143,29 @@ class TransactionsViewModel @Inject constructor(
             InsightsUiState(c, MonthTrend.from(end.toString(), TREND_MONTHS, totals, cats), Insights.highlights(c), Insights.tips(c))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InsightsUiState())
+
+    val aiCard: StateFlow<AiCardState> = selectedMonth.flatMapLatest { month ->
+        combine(
+            llmStore.status, repository.observeInsight(month), InsightWorker.observeRunning(appContext, month), insights,
+        ) { model, insight, writing, ins ->
+            val c = ins.comparison?.takeIf { it.month == month }
+            val id = (model as? LlmStore.Status.Ready)?.id
+            val current = if (c != null && id != null) InsightWorker.factsHash(MonthFactsMapper.from(c), id) else null
+            AiCardState(model, insight, stale = insight != null && current != null && insight.factsHash != current, writing, hasSpending = (c?.outPaise ?: 0) > 0)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AiCardState())
+
+    fun importModel(uri: Uri) { viewModelScope.launch { llmStore.import(uri) } }
+
+    fun removeModel() {
+        viewModelScope.launch { llmStore.remove(); repository.clearInsights() }
+    }
+
+    fun dismissModelError() = llmStore.dismissError()
+
+    fun writeSummary() = InsightWorker.enqueue(appContext, selectedMonth.value)
+
+    fun stopSummary() = InsightWorker.cancel(appContext, selectedMonth.value)
 
     private fun previousMonth(month: String) =
         runCatching { YearMonth.parse(month).minusMonths(1).toString() }.getOrDefault(month)

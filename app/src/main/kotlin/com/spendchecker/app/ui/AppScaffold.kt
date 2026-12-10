@@ -57,6 +57,8 @@ fun MainScreen(onReady: () -> Unit = {}, vm: TransactionsViewModel = hiltViewMod
     val s by vm.state.collectAsStateWithLifecycle()
     val scan by vm.scanStatus.collectAsStateWithLifecycle()
     val insights by vm.insights.collectAsStateWithLifecycle()
+    val ai by vm.aiCard.collectAsStateWithLifecycle()
+    val aiActions = remember(vm) { AiActions(vm::importModel, vm::writeSummary, vm::stopSummary, vm::removeModel, vm::dismissModelError) }
     // Opening the encrypted database takes a moment: the splash covers the first 0.6 s, this screen the rest.
     if (scan == null) { LoadingScreen(null); return }
     LaunchedEffect(Unit) { onReady() }
@@ -101,7 +103,7 @@ fun MainScreen(onReady: () -> Unit = {}, vm: TransactionsViewModel = hiltViewMod
             )
             Tab.PAYMENTS -> PaymentsTab(s, padding, onFilter = vm::showFilter, onOpen = { editing = it })
             Tab.INSIGHTS -> InsightsTab(
-                s.month, insights, padding,
+                s.month, insights, ai, aiActions, padding,
                 onMonth = vm::selectMonth,
                 onOpen = { vm.showFilter(it); tab = Tab.PAYMENTS.ordinal },
             )

@@ -120,6 +120,14 @@ interface AnchorDao {
 }
 
 @Dao
+interface MonthInsightDao {
+    @Upsert suspend fun put(insight: MonthInsightEntity)
+    @Query("SELECT * FROM month_insight WHERE year_month = :yearMonth") suspend fun get(yearMonth: String): MonthInsightEntity?
+    @Query("SELECT * FROM month_insight WHERE year_month = :yearMonth") fun observe(yearMonth: String): Flow<MonthInsightEntity?>
+    @Query("DELETE FROM month_insight") suspend fun clear()
+}
+
+@Dao
 interface ScanStateDao {
     @Upsert suspend fun put(entry: ScanStateEntity)
     @Query("SELECT value FROM scan_state WHERE `key` = :key") suspend fun get(key: String): String?

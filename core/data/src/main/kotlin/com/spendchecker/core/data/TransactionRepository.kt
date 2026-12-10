@@ -15,6 +15,7 @@ import com.spendchecker.core.model.Masking
 import com.spendchecker.core.model.NormalizedMerchant
 import com.spendchecker.core.model.ParsedTxn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.security.MessageDigest
 import java.time.Clock
@@ -201,6 +202,21 @@ class TransactionRepository(
         db.scanStateDao().observeAll().map { rows -> rows.associate { it.key to it.value } }
 
     fun yearMonth(epochMillis: Long): String = YEAR_MONTH.format(Instant.ofEpochMilli(epochMillis).atZone(zone))
+
+    /** The same comparison the Insights tab shows, read once (for the AI summary worker). */
+    suspend fun monthComparison(month: String): MonthComparison {
+        val prev = java.time.YearMonth.parse(month).minusMonths(1).toString()
+        return MonthComparison.from(
+            month, txns.observeMonth(month).first(), txns.observeMonth(prev).first(), db.categoryDao().observeAll().first(),
+            txns.observeMerchantKeysBefore(month).first().toSet(), java.time.LocalDate.now(clock.withZone(zone)), zone,
+        )
+    }
+
+    fun observeInsight(yearMonth: String): Flow<MonthInsightEntity?> = db.monthInsightDao().observe(yearMonth)
+    suspend fun insight(yearMonth: String): MonthInsightEntity? = db.monthInsightDao().get(yearMonth)
+    suspend fun saveInsight(insight: MonthInsightEntity) = db.monthInsightDao().put(insight)
+    /** When the AI model is removed: its summaries go with it. */
+    suspend fun clearInsights() = db.monthInsightDao().clear()
 
     companion object {
         /**

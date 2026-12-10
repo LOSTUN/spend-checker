@@ -13,11 +13,15 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
     entities = [
         CategoryEntity::class, TransactionEntity::class, CategoryOverrideEntity::class,
         MerchantCategoryCacheEntity::class, CategoryAnchorEntity::class, ScanStateEntity::class,
+        MonthInsightEntity::class,
     ],
     views = [MonthlyTotal::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2, spec = SpendDatabase.V1ToV2::class)],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2, spec = SpendDatabase.V1ToV2::class),
+        AutoMigration(from = 2, to = 3), // v3 (0.4.0): month_insight, a new table only
+    ],
 )
 abstract class SpendDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
@@ -26,6 +30,7 @@ abstract class SpendDatabase : RoomDatabase() {
     abstract fun modelCacheDao(): ModelCacheDao
     abstract fun anchorDao(): AnchorDao
     abstract fun scanStateDao(): ScanStateDao
+    abstract fun monthInsightDao(): MonthInsightDao
 
     /**
      * v2 adds payment_mode and payee_id. Old rows get a first-guess mode from their instrument, and the inbox

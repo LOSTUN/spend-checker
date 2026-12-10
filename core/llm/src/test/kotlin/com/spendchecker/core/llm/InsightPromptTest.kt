@@ -99,6 +99,9 @@ class InsightPromptTest {
         assertThat(g.ok("Food & Dining rose to ₹4,728.")).isTrue()
         assertThat(g.ok("Use a credit card for larger purchases.")).isFalse()
         assertThat(g.ok("Savings can be invested in a mutual fund.")).isFalse()
+        // Money in ₹50,000 is more than the ₹43,856 spent.
+        assertThat(g.ok("My money in was ₹50,000, which is a bit under my total spending.")).isFalse()
+        assertThat(g.ok("Money in of ₹50,000 covered the ₹43,856 you spent.")).isTrue()
         assertThat(g.ok("Cook at home twice a week instead of ordering from Swiggy.")).isTrue()
     }
 

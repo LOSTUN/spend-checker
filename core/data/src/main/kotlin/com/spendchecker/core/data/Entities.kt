@@ -113,6 +113,22 @@ data class CategoryAnchorEntity(
     override fun hashCode() = categoryId.hashCode()
 }
 
+/**
+ * The AI summary written for a month (v3). Rewritten only when the facts change ([factsHash]: a hash of the
+ * exact prompt, so a category fix or a new payment makes it stale) or a different model is installed.
+ * Derived text only, never SMS; lives in the same encrypted database.
+ */
+@Entity(tableName = "month_insight")
+data class MonthInsightEntity(
+    @PrimaryKey @ColumnInfo(name = "year_month") val yearMonth: String,
+    @ColumnInfo(name = "facts_hash") val factsHash: String,
+    @ColumnInfo(name = "model_id") val modelId: String,
+    val summary: String,
+    /** One tip per line. */
+    val tips: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+)
+
 /** Small key/value table for scan cursors and versions. */
 @Entity(tableName = "scan_state")
 data class ScanStateEntity(@PrimaryKey val key: String, val value: String)

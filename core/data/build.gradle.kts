@@ -33,6 +33,7 @@ ksp {
 
 dependencies {
     api(project(":core:categorize"))
+    api(project(":core:llm"))
     api(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)

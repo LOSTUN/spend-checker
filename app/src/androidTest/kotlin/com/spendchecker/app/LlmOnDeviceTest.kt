@@ -36,7 +36,7 @@ class LlmOnDeviceTest {
     @Test
     fun summaryTimeOnDevice() {
         val root = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "llm")
-        val models = root.listFiles().orEmpty().map(::LlmModel).filter { it.exists }
+        val models = root.listFiles().orEmpty().filter { File(it, "config.json").exists() }.map(::LlmModel).filter { it.exists }
         assumeTrue("push a model first (see class doc)", models.isNotEmpty())
         val cores = Runtime.getRuntime().availableProcessors()
         models.forEach { m ->
