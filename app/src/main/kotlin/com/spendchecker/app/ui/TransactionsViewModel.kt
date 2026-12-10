@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.YearMonth
 import javax.inject.Inject
 
 data class MonthUiState(
@@ -35,6 +36,8 @@ data class MonthUiState(
     val filter: ListFilter? = null,
     val transactions: List<TransactionEntity> = emptyList(),
     val categories: Map<String, CategoryEntity> = emptyMap(),
+    /** Money out in the month before, for "₹2,340 less than Nov"; null when there is nothing to compare. */
+    val previousOutPaise: Long? = null,
 )
 
 /** A fix that the snackbar can undo. */
@@ -64,8 +67,8 @@ class TransactionsViewModel @Inject constructor(
             repository.observeMonthlyTotals(month),
             repository.observeMonths(),
             repository.observeCategories(),
-            filter,
-        ) { txns, totals, months, cats, f ->
+            combine(filter, repository.observeMonthlyTotals(previousMonth(month))) { f, prev -> f to prev },
+        ) { txns, totals, months, cats, (f, prevTotals) ->
             MonthUiState(
                 month = month,
                 months = (months + month).distinct().sortedDescending(),
@@ -74,9 +77,13 @@ class TransactionsViewModel @Inject constructor(
                 filter = f,
                 transactions = ListFilter.apply(f, txns, cats),
                 categories = cats.associateBy { it.id },
+                previousOutPaise = MonthSummary.from(prevTotals, cats).moneyOutPaise.takeIf { it > 0 },
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MonthUiState())
+
+    private fun previousMonth(month: String) =
+        runCatching { YearMonth.parse(month).minusMonths(1).toString() }.getOrDefault(month)
 
     fun selectMonth(month: String) { selectedMonth.value = month; filter.value = null }
 
