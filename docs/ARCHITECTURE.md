@@ -54,7 +54,26 @@ Private, offline Android expense tracker. Everything below runs on the phone; th
      (`FixUndo` keeps the old override and each row's old category).
    - **Count this in my totals** switch: excluded rows stay in the list greyed out, and the
      `monthly_totals` view leaves them out.
-8. **Measure.** `./gradlew :eval:run` scores every stage on a labelled CSV, with a locked test split.
+8. **Insights (0.4.0).** Three tabs: Home, Payments, Insights. `MonthComparison` compares the month
+   with the one before, from the same rows as Money out. A running month is compared with the same days of
+   the previous month. It feeds "What changed", the rule-based "Ways to save" (`Insights`) and the 6-month
+   chart (`MonthTrend`).
+9. **AI summary (optional, 0.4.0).** A second on-device model, **Qwen3-0.6B int8** (Apache-2.0, 627 MB zip,
+   not in the APK; chosen in `docs/LLM_BAKEOFF.md`), writes a short summary and tips when the user taps
+   **Write summary**.
+   - **Getting the model:** `LlmStore` imports the zip through the system file picker. It reads only the 4
+     expected entries and checks each file's SHA-256 against values pinned in the app, then keeps them in
+     private storage.
+   - **Running it:** `InsightWorker` maps the comparison to `MonthFacts` (model 1's categories, shop names,
+     totals; no UPI ids or long numbers). It runs our Kotlin generator (`core:llm`: byte-level BPE + greedy
+     decode with KV cache on the same ONNX Runtime), then closes the model.
+   - **Checking it:** `NumberGuard` + `FactGuard` drop any sentence with a number not in the facts, a $
+     amount, a wrong up/down or money-in claim, or loan, investment or credit-card advice. Too little left
+     means no AI text; the rule tips still show.
+   - **Storing it:** the result goes in `month_insight` with a facts hash, so a fix or new payment marks it
+     "numbers changed". On the 1-core emulator a summary takes ~20 s.
+10. **Measure.** `./gradlew :eval:run` scores every stage on a labelled CSV, with a locked test split;
+   `--llm-bakeoff` / `--insights` score the summary models.
 
 ## Data flow
 
@@ -90,12 +109,14 @@ Money is `Long` paise. Times are epoch millis. `year_month` is computed in the d
 | `merchant_category_cache` | merchant_key PK → category_id, confidence, model_version |
 | `category_anchor_embeddings` | category_id PK, model_version (= model + phrase hash), vector BLOB (one 384-float vector per phrase, back-to-back). Recomputed automatically when the model or phrases change |
 | `scan_state` | key/value: `last_sms_id`, `last_scan_at`, `last_scan_new` |
+| `month_insight` (v3) | year_month PK, facts_hash, model_id, summary, tips (one per line), created_at. Derived text only |
 | view `monthly_totals` | year_month, direction, category_id, total_paise, txn_count (excludes `is_excluded`) |
 
 Schema JSON is exported to `core/data/schemas/` for migrations. **v1 → v2** (app 0.3.0) is a Room
 AutoMigration: it adds `payment_mode` and `payee_id`, fills the mode from `instrument`, and clears
 `last_sms_id` so the next scan re-reads 180 days once; already-stored payments only get the two new
 fields (matched by `dedupe_hash`), so categories, fixes and exclusions survive an update (`MigrationTest`).
+**v2 → v3** (app 0.4.0) only adds `month_insight`.
 
 **Encryption.** On first launch a random 32-byte passphrase is generated and wrapped with AES-GCM using a
 non-exportable Android Keystore key. Only the wrapped bytes are stored, in app-private prefs.
@@ -108,7 +129,8 @@ non-exportable Android Keystore key. Only the wrapped bytes are stored, in app-p
 | `core:model` | pure Kotlin | `RawSms`, `ParsedTxn`, enums, `Money` (paise), `Masking` |
 | `core:parsing` | pure Kotlin | `SenderId`/`BankRegistry`, `SmsFilter`, `SmsDateParser`, `BankTemplates` (HDFC, ICICI, SBI incl. FASTag, Axis, Kotak, IDFC First, Yes, IndusInd, **Bank of Baroda** + generic), `SmsParser`, `MerchantNormalizer` (UPI-id classification: person / QR code / shop), `SmsPipeline` |
 | `core:categorize` | pure Kotlin | `DefaultCategories`, `MerchantDictionary` (+ `merchant_dictionary.json`), `Categorizer`, `PersonalLearner` + `LearnedHead` (+ `learn_pretrain.json`), `EmbeddingProvider`, `EmbeddingCategorizer`, `WordPieceTokenizer`, `VectorMath` |
-| `core:data` | Android lib | entities, DAOs, `SpendDatabase`, `DatabaseKeyManager`, `TransactionRepository` |
+| `core:data` | Android lib | entities, DAOs, `SpendDatabase`, `DatabaseKeyManager`, `TransactionRepository`, `MonthComparison`, `MonthFactsMapper` |
+| `core:llm` | pure Kotlin | `BpeTokenizer`, `OnnxTextGenerator`, `ChatTemplate`/`LlmModel`, `InsightPrompt`, `NumberGuard`/`FactGuard`, `TipBank` (eval only). Golden tests against Hugging Face tokenizers for 5 models |
 | `app` | Android app | Hilt DI, `SmsReceiver`, `SmsIngestor`, `InboxScanWorker`, `CategorizeWorker`, `SafeLog`, Compose UI |
 | `eval` | JVM app + Python tools | CSV loader, two datasets (REAL, git-ignored; SYNTHETIC) each with a locked 80/20 split, metrics report; `eval/tools/` masks a phone SMS export and checks for leaks |
 | `core:embedding` | pure Kotlin | `MiniLmEmbeddingProvider` (ONNX Runtime, mean pooling, L2), golden vectors. Compiles against ORT's Java API; `eval` adds the JVM runtime, `app` adds `onnxruntime-android` |
@@ -300,4 +322,6 @@ To test on the emulator, send synthetic bank SMS with
   bake-off, learning from fixes (public pretraining), needs-a-category sorted by impact
 - [x] **0.3.1:** bge-small-en-v1.5 replaces MiniLM (REAL test end-to-end 65.1% → 70.9% before any fix);
   guesses re-decided on update, fixes kept; release arm64 APK 51.7 MB
+- [x] **0.4.0:** Home / Payments / Insights tabs, one-accent theme, month-on-month comparison, 6-month
+  chart, rule tips; optional on-device AI summary (Qwen3-0.6B, picked from 5 in `docs/LLM_BAKEOFF.md`), DB v3
 - [ ] **W5–6:** beta with ~10 testers

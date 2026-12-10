@@ -22,8 +22,8 @@ android {
         applicationId = "com.spendchecker"
         minSdk = 31
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.3.1"
+        versionCode = 5
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // One APK per CPU type (ONNX Runtime is 26–45 MB per ABI): testers install only the arm64 one.
