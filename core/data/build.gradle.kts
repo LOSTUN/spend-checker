@@ -20,6 +20,8 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
+    // Room's exported schemas, so MigrationTestHelper can build old database versions in tests.
+    sourceSets["test"].assets.directories += "$projectDir/schemas"
 }
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
@@ -44,6 +46,7 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.turbine)
+    testImplementation(libs.room.testing)
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)

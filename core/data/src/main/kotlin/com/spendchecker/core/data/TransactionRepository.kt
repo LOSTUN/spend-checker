@@ -37,7 +37,8 @@ class TransactionRepository(
 
     /**
      * Saves one parsed transaction as UNCATEGORISED (the CategorizeWorker fills the category later).
-     * Returns the row id, or null if this SMS was already recorded.
+     * Returns the row id, or null if this SMS was already recorded (then only its payment mode and payee
+     * are refreshed, which is how rows saved by an older version get them).
      */
     suspend fun record(txn: ParsedTxn, merchant: NormalizedMerchant): Long? {
         val now = clock.millis()
@@ -57,10 +58,17 @@ class TransactionRepository(
             categoryId = DefaultCategories.UNCATEGORISED,
             categorySource = CategorySource.NONE,
             categoryConfidence = 0f,
+            paymentMode = txn.mode,
+            payeeId = txn.payeeId,
             createdAt = now,
             updatedAt = now,
         )
-        return txns.insert(entity).takeIf { it != -1L }
+        val id = txns.insert(entity)
+        if (id == -1L) {
+            txns.fillDetails(entity.dedupeHash, txn.mode, txn.payeeId)
+            return null
+        }
+        return id
     }
 
     /** Categorises up to [batchSize] pending transactions. Returns how many were processed. */

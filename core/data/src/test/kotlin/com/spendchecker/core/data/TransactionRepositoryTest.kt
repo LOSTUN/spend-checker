@@ -60,6 +60,23 @@ class TransactionRepositoryTest {
     private val swiggy = NormalizedMerchant("swiggy", "Swiggy")
 
     @Test
+    fun `seeing an SMS again refreshes only its payment mode and payee, keeping the user's fix`() = runTest {
+        val old = txn()  // as saved by v0.2: no mode, no payee
+        val id = repo.record(old, swiggy)!!
+        repo.fixCategory(db.transactionDao().get(id)!!, "groceries", allFromShop = false)
+        repo.setExcluded(id, true)
+
+        val again = old.copy(mode = com.spendchecker.core.model.PaymentMode.CREDIT_CARD, payeeId = "swiggy@icici")
+        assertThat(repo.record(again, swiggy)).isNull()  // still a duplicate, nothing new stored
+
+        val row = db.transactionDao().get(id)!!
+        assertThat(row.paymentMode).isEqualTo(com.spendchecker.core.model.PaymentMode.CREDIT_CARD)
+        assertThat(row.payeeId).isEqualTo("swiggy@icici")
+        assertThat(row.categoryId).isEqualTo("groceries")
+        assertThat(row.isExcluded).isTrue()
+    }
+
+    @Test
     fun `seeding is idempotent and creates all default categories`() = runTest {
         repo.seedCategories()
         assertThat(db.categoryDao().getAll().map { it.id }).containsExactlyElementsIn(DefaultCategories.ALL.map { it.id })

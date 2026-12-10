@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import com.spendchecker.core.model.PaymentMode
 import androidx.room.Upsert
 import com.spendchecker.core.model.CategorySource
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +47,10 @@ interface TransactionDao {
            category_confidence = 1.0, categorized_at = :now, updated_at = :now WHERE merchant_key = :merchantKey""",
     )
     suspend fun applyOverride(merchantKey: String, categoryId: String, now: Long): Int
+
+    /** Catch-up after an upgrade: fills the v2 fields of a row that is already stored. Nothing else changes. */
+    @Query("UPDATE transactions SET payment_mode = :mode, payee_id = :payeeId WHERE dedupe_hash = :hash")
+    suspend fun fillDetails(hash: String, mode: PaymentMode, payeeId: String?): Int
 
     @Query("SELECT * FROM transactions WHERE merchant_key = :merchantKey")
     suspend fun byMerchant(merchantKey: String): List<TransactionEntity>

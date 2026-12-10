@@ -58,7 +58,7 @@ class InboxScanWorker @AssistedInject constructor(
     }
 
     companion object {
-        private const val KEY_LAST_ID = "last_sms_id"
+        private const val KEY_LAST_ID = SpendDatabase.SCAN_CURSOR_KEY
         private const val KEY_LAST_SCAN = "last_scan_at"
         private const val BACKFILL_DAYS = 180L
 

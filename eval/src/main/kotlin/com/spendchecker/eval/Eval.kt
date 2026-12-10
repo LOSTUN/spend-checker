@@ -60,6 +60,8 @@ data class Report(
     val categoryEndToEnd: Ratio,
     val qrOnly: Ratio,
     val avgMicrosPerSms: Double,
+    val paymentModes: Map<String, Int> = emptyMap(),
+    val payeeShown: Ratio = Ratio(0, 0),
     val misses: List<String> = emptyList(), val unknownShops: List<UnknownShop> = emptyList(),
 )
 
@@ -82,6 +84,8 @@ class Evaluator(
         var e2eHit = 0; var catTotal = 0; var qrOnly = 0; var txnTotal = 0
         val misses = mutableListOf<String>()
         val unknown = mutableListOf<UnknownShop>()
+        val modes = sortedMapOf<String, Int>()
+        var payeeHit = 0
         val start = System.nanoTime()
 
         for (row in rows) {
@@ -96,6 +100,10 @@ class Evaluator(
             txnTotal++
             if (row.merchant.equals(QR_ONLY_MERCHANT, ignoreCase = true)) qrOnly++
             val extracted = result as? PipelineResult.Extracted
+            extracted?.let {
+                modes.merge(it.txn.mode.label, 1, Int::plus)
+                if (it.txn.payeeId != null) payeeHit++
+            }
             parseTotal++
             if (extracted != null && extracted.txn.amountPaise == row.amountPaise && extracted.txn.direction.name == row.direction) parseHit++
             else if (result !is PipelineResult.Dropped) misses += "${row.id}: parse expected ${row.amountPaise} ${row.direction}, got " +
@@ -138,6 +146,8 @@ class Evaluator(
             categoryModelUnknown = Ratio(unkHit, unkTotal),
             categoryEndToEnd = Ratio(e2eHit, catTotal),
             qrOnly = Ratio(qrOnly, txnTotal),
+            paymentModes = modes,
+            payeeShown = Ratio(payeeHit, txnTotal),
             avgMicrosPerSms = if (rows.isEmpty()) 0.0 else elapsedMicros / rows.size,
             misses = misses,
             unknownShops = unknown,
@@ -155,6 +165,8 @@ fun Report.format(title: String): String = """
     |Category (model only)  : $categoryModel   [debits]
     |  ...unknown merchants : $categoryModelUnknown   [fallback rule: needs >= 70%]
     |Category (end-to-end)  : $categoryEndToEnd
+    |Payment modes          : ${paymentModes.entries.sortedByDescending { it.value }.joinToString(" · ") { "${it.key} ${it.value}" }}
+    |Payee id shown         : $payeeShown of transactions (the rest: SMS names no payee)
     |QR-only payments       : $qrOnly of transactions name no shop (category not scored)
     |Avg time per SMS       : ${"%.0f".format(avgMicrosPerSms)} µs (filter+parse+normalise+categorise)
 """.trimMargin()

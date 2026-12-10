@@ -9,6 +9,7 @@ import androidx.room.PrimaryKey
 import com.spendchecker.core.model.CategorySource
 import com.spendchecker.core.model.Direction
 import com.spendchecker.core.model.Instrument
+import com.spendchecker.core.model.PaymentMode
 
 @Entity(tableName = "categories", indices = [Index(value = ["name"], unique = true)])
 data class CategoryEntity(
@@ -59,6 +60,10 @@ data class TransactionEntity(
     @ColumnInfo(name = "category_source") val categorySource: CategorySource,
     @ColumnInfo(name = "category_confidence") val categoryConfidence: Float,
     @ColumnInfo(name = "is_excluded") val isExcluded: Boolean = false,
+    /** v2: how the money moved (credit card, UPI, ...). Rows from v1 start from [instrument], then the catch-up scan refines them. */
+    @ColumnInfo(name = "payment_mode", defaultValue = "'OTHER'") val paymentMode: PaymentMode = PaymentMode.OTHER,
+    /** v2: the payee as the bank wrote it (full UPI id or card merchant text, ref numbers masked). Null if the SMS names none. */
+    @ColumnInfo(name = "payee_id") val payeeId: String? = null,
     /** Null until the categoriser has looked at this row (even if it found nothing). */
     @ColumnInfo(name = "categorized_at") val categorizedAt: Long? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,

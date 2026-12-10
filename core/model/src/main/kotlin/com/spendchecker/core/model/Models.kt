@@ -6,6 +6,12 @@ enum class Direction { DEBIT, CREDIT }
 /** What the transaction was made with. */
 enum class Instrument { ACCOUNT, CARD, UPI, WALLET }
 
+/** How the money moved, as shown to the user. [CARD] = a card whose SMS doesn't say credit or debit. */
+enum class PaymentMode(val label: String) {
+    CREDIT_CARD("Credit card"), DEBIT_CARD("Debit card"), CARD("Card"), UPI("UPI"),
+    NET_BANKING("Net banking"), ATM_CASH("ATM / cash"), AUTOPAY("AutoPay"), OTHER("Bank account"),
+}
+
 /** Where a transaction's category came from (cheapest first). */
 enum class CategorySource { USER, DICTIONARY, MODEL, NONE }
 
@@ -36,6 +42,9 @@ data class ParsedTxn(
     val rawMerchant: String?,
     val occurredAtMillis: Long,
     val receivedAtMillis: Long,
+    val mode: PaymentMode = PaymentMode.OTHER,
+    /** The payee as the bank wrote it (UPI id or card merchant text), ref numbers masked. Null if the SMS names none. */
+    val payeeId: String? = null,
 ) {
     init {
         require(amountPaise > 0) { "amount must be positive" }
