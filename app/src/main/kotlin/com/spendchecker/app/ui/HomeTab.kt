@@ -35,9 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.spendchecker.core.data.ListFilter
+import com.spendchecker.core.data.MonthComparison
 import com.spendchecker.core.data.MonthSummary
 import com.spendchecker.core.model.Money
-import java.time.YearMonth
 import kotlin.math.abs
 
 /**
@@ -45,13 +45,13 @@ import kotlin.math.abs
  * Every tappable number opens the Payments tab narrowed to the payments behind it.
  */
 @Composable
-internal fun HomeTab(s: MonthUiState, padding: PaddingValues, onOpen: (ListFilter) -> Unit, onFixList: () -> Unit) {
+internal fun HomeTab(s: MonthUiState, cmp: MonthComparison?, padding: PaddingValues, onOpen: (ListFilter) -> Unit, onFixList: () -> Unit) {
     LazyColumn(
         Modifier.fillMaxSize().testTag("home_list"),
         contentPadding = PaddingValues(top = padding.calculateTopPadding() + Spacing.small, bottom = padding.calculateBottomPadding() + Spacing.large),
         verticalArrangement = Arrangement.spacedBy(Spacing.large),
     ) {
-        item { HeroCard(s.summary, s.month, s.previousOutPaise, onOpen) }
+        item { HeroCard(s.summary, s.month, cmp?.takeIf { it.month == s.month }, onOpen) }
         if (s.summary.uncategorisedCount > 0) {
             item { FixBanner(s.summary.uncategorisedCount, onFixList) }
         }
@@ -75,7 +75,7 @@ internal fun HomeTab(s: MonthUiState, padding: PaddingValues, onOpen: (ListFilte
 
 /** The one number people open the app for, then money in and transfers underneath. */
 @Composable
-private fun HeroCard(s: MonthSummary, month: String, previousOut: Long?, onOpen: (ListFilter) -> Unit) {
+private fun HeroCard(s: MonthSummary, month: String, cmp: MonthComparison?, onOpen: (ListFilter) -> Unit) {
     Column(Modifier.padding(horizontal = Spacing.medium), verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
         Card(
             onClick = { onOpen(ListFilter.MoneyOut) },
@@ -86,9 +86,9 @@ private fun HeroCard(s: MonthSummary, month: String, previousOut: Long?, onOpen:
             Column(Modifier.padding(20.dp)) {
                 Text("Spent in ${monthLabel(month, long = true).substringBefore(' ')}", style = MaterialTheme.typography.labelLarge)
                 Text(Money.format(s.moneyOutPaise), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
-                previousOut?.let { prev ->
-                    val diff = s.moneyOutPaise - prev
-                    val prevName = runCatching { monthShort(YearMonth.parse(month).minusMonths(1).toString()) }.getOrDefault("last month")
+                // Same days of last month while this month is still running ("than 1–11 Nov").
+                cmp?.deltaPaise?.takeIf { it != 0L }?.let { diff ->
+                    val prevName = monthShort(cmp.previousMonth).let { if (cmp.partial) "1–${cmp.throughDay} $it" else it }
                     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (diff > 0) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward, null, Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))

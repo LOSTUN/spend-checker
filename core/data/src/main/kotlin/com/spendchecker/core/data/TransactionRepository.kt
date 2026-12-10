@@ -193,6 +193,8 @@ class TransactionRepository(
     fun observeRecent(limit: Int = 200): Flow<List<TransactionEntity>> = txns.observeRecent(limit)
     fun observeMonths(): Flow<List<String>> = txns.observeMonths()
     fun observeMonthlyTotals(yearMonth: String): Flow<List<MonthlyTotal>> = txns.observeMonthlyTotals(yearMonth)
+    fun observeTotalsBetween(from: String, to: String): Flow<List<MonthlyTotal>> = txns.observeTotalsBetween(from, to)
+    fun observeMerchantKeysBefore(yearMonth: String): Flow<List<String>> = txns.observeMerchantKeysBefore(yearMonth)
     fun observeCategories(): Flow<List<CategoryEntity>> = db.categoryDao().observeAll()
     /** Scan cursors and stats ("last_scan_at", "last_scan_new"), for the "updated" line on the dashboard. */
     fun observeScanState(): Flow<Map<String, String>> =

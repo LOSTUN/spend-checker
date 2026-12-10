@@ -56,6 +56,7 @@ private enum class Tab(val label: String, val icon: ImageVector, val tag: String
 fun MainScreen(onReady: () -> Unit = {}, vm: TransactionsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val scan by vm.scanStatus.collectAsStateWithLifecycle()
+    val insights by vm.insights.collectAsStateWithLifecycle()
     // Opening the encrypted database takes a moment: the splash covers the first 0.6 s, this screen the rest.
     if (scan == null) { LoadingScreen(null); return }
     LaunchedEffect(Unit) { onReady() }
@@ -94,12 +95,16 @@ fun MainScreen(onReady: () -> Unit = {}, vm: TransactionsViewModel = hiltViewMod
     ) { padding ->
         when (Tab.entries[tab]) {
             Tab.HOME -> HomeTab(
-                s, padding,
+                s, insights.comparison, padding,
                 onOpen = { vm.showFilter(it); tab = Tab.PAYMENTS.ordinal },
                 onFixList = { vm.showUncategorised(); tab = Tab.PAYMENTS.ordinal },
             )
             Tab.PAYMENTS -> PaymentsTab(s, padding, onFilter = vm::showFilter, onOpen = { editing = it })
-            Tab.INSIGHTS -> InsightsTab(s, padding)
+            Tab.INSIGHTS -> InsightsTab(
+                s.month, insights, padding,
+                onMonth = vm::selectMonth,
+                onOpen = { vm.showFilter(it); tab = Tab.PAYMENTS.ordinal },
+            )
         }
     }
 

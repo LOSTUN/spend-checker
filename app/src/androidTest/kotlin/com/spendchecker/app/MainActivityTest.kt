@@ -43,6 +43,8 @@ class MainActivityTest {
         compose.onNodeWithTag("tab_insights").performClick()
         compose.onNodeWithTag("insights_list").assertExists()
         compose.onNodeWithTag("month").assertTextEquals(month)
+        compose.onNodeWithTag("trend").assertExists()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("highlight")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("tab_payments").performClick()
         compose.onNodeWithTag("chip_money_in").assertIsSelected()
         compose.onNodeWithTag("chip_all").performClick()

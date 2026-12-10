@@ -26,6 +26,13 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.spendchecker.core.data.Highlight
+import com.spendchecker.core.data.Insights
+import com.spendchecker.core.data.MonthComparison
+import com.spendchecker.core.data.MonthPoint
+import com.spendchecker.core.data.MonthTrend
+import com.spendchecker.core.data.Tip
+import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
 
@@ -39,11 +46,20 @@ data class MonthUiState(
     val filter: ListFilter? = null,
     val transactions: List<TransactionEntity> = emptyList(),
     val categories: Map<String, CategoryEntity> = emptyMap(),
-    /** Money out in the month before, for "₹2,340 less than Nov"; null when there is nothing to compare. */
-    val previousOutPaise: Long? = null,
     /** "Needs a category": sorted biggest payee first, so the list is not grouped by day. */
     val byImpact: Boolean = false,
 )
+
+/** The Insights tab, and the "vs last month" line on Home: one comparison so the two never disagree. */
+data class InsightsUiState(
+    val comparison: MonthComparison? = null,
+    /** Money out for the 6 months up to now (or up to the chosen month, if it is older), oldest first. */
+    val trend: List<MonthPoint> = emptyList(),
+    val highlights: List<Highlight> = emptyList(),
+    val tips: List<Tip> = emptyList(),
+)
+
+private const val TREND_MONTHS = 6
 
 internal val UNCATEGORISED_FILTER = ListFilter.Category(DefaultCategories.UNCATEGORISED)
 
@@ -75,8 +91,8 @@ class TransactionsViewModel @Inject constructor(
             repository.observeMonthlyTotals(month),
             repository.observeMonths(),
             repository.observeCategories(),
-            combine(filter, repository.observeMonthlyTotals(previousMonth(month))) { f, prev -> f to prev },
-        ) { txns, totals, months, cats, (f, prevTotals) ->
+            filter,
+        ) { txns, totals, months, cats, f ->
             MonthUiState(
                 month = month,
                 months = (months + month).distinct().sortedDescending(),
@@ -88,10 +104,26 @@ class TransactionsViewModel @Inject constructor(
                 },
                 byImpact = f == UNCATEGORISED_FILTER,
                 categories = cats.associateBy { it.id },
-                previousOutPaise = MonthSummary.from(prevTotals, cats).moneyOutPaise.takeIf { it > 0 },
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MonthUiState())
+
+    val insights: StateFlow<InsightsUiState> = selectedMonth.flatMapLatest { month ->
+        val current = YearMonth.parse(repository.yearMonth(System.currentTimeMillis()))
+        val chosen = YearMonth.parse(month)
+        // The chart stays put while you tap through recent months; it only moves for older ones.
+        val end = if (chosen.isBefore(current.minusMonths(TREND_MONTHS - 1L))) chosen else current
+        combine(
+            repository.observeMonth(month),
+            repository.observeMonth(previousMonth(month)),
+            repository.observeCategories(),
+            repository.observeMerchantKeysBefore(month),
+            repository.observeTotalsBetween(end.minusMonths(TREND_MONTHS - 1L).toString(), end.toString()),
+        ) { now, before, cats, seen, totals ->
+            val c = MonthComparison.from(month, now, before, cats, seen.toSet(), LocalDate.now())
+            InsightsUiState(c, MonthTrend.from(end.toString(), TREND_MONTHS, totals, cats), Insights.highlights(c), Insights.tips(c))
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InsightsUiState())
 
     private fun previousMonth(month: String) =
         runCatching { YearMonth.parse(month).minusMonths(1).toString() }.getOrDefault(month)

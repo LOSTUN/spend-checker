@@ -23,6 +23,12 @@ object Money {
         return (if (negative) "-" else "") + "₹" + groupIndian(rupees.toString()) + "." + fraction
     }
 
+    /** Whole rupees, rounded, for sentences: 12345678 -> "₹1,23,457". */
+    fun formatRupees(paise: Long): String {
+        val rupees = (kotlin.math.abs(paise) + 50) / 100
+        return (if (paise < 0) "-" else "") + "₹" + groupIndian(rupees.toString())
+    }
+
     private fun groupIndian(digits: String): String {
         if (digits.length <= 3) return digits
         val last3 = digits.takeLast(3)

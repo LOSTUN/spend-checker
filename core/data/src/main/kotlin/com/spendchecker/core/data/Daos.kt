@@ -71,6 +71,14 @@ interface TransactionDao {
     @Query("SELECT * FROM monthly_totals WHERE year_month = :yearMonth")
     suspend fun monthlyTotals(yearMonth: String): List<MonthlyTotal>
 
+    /** Totals for a range of months ("2026-07".."2026-12"), for the trend chart. */
+    @Query("SELECT * FROM monthly_totals WHERE year_month BETWEEN :from AND :to")
+    fun observeTotalsBetween(from: String, to: String): Flow<List<MonthlyTotal>>
+
+    /** Every payee paid before [yearMonth]: who is new this month. */
+    @Query("SELECT DISTINCT merchant_key FROM transactions WHERE year_month < :yearMonth")
+    fun observeMerchantKeysBefore(yearMonth: String): Flow<List<String>>
+
     @Query("SELECT COUNT(*) FROM transactions") suspend fun count(): Int
 
     /** Re-queue rows the model could not place, e.g. after a better model ships. */
