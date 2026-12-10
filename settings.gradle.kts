@@ -20,5 +20,6 @@ include(":core:parsing")
 include(":core:categorize")
 include(":core:embedding")
 include(":core:data")
+include(":core:llm")
 include(":eval")
 

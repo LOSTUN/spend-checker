@@ -22,6 +22,7 @@ dependencies {
     implementation(project(":core:parsing"))
     implementation(project(":core:categorize"))
     implementation(project(":core:embedding"))
+    implementation(project(":core:llm"))
     implementation(libs.serialization.json)
     implementation(libs.onnxruntime.jvm)
     testImplementation(platform(libs.junit5.bom))
