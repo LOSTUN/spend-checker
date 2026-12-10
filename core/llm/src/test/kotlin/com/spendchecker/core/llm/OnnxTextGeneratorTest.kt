@@ -6,38 +6,23 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Assumptions.assumeTrue
-import org.junit.jupiter.api.BeforeAll
-import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.MethodSource
 import java.io.File
 
 /**
- * The Kotlin decode loop must produce the same tokens as the Python reference run
- * (eval/tools/llm_reference.py -> golden/generate_golden.json) for the same prompt and settings.
+ * For every fetched model, the Kotlin decode loop must produce the same tokens as the Python reference run
+ * (eval/tools/llm_reference.py -> golden/<model>/generate_golden.json) for the same prompt and settings.
  * The reference uses Python onnxruntime 1.19 and the app 1.32: their kernels round slightly differently,
  * which can flip a greedy pick at a near-tie (a synonym), so the start must match exactly and the rest 90%.
- * Skipped when the model has not been fetched (`scripts/fetch_llm.sh`).
  */
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class OnnxTextGeneratorTest {
-    private lateinit var gen: OnnxTextGenerator
-    private val golden = Json.parseToJsonElement(File(System.getProperty("golden.dir"), "generate_golden.json").readText()).jsonObject
-
-    @BeforeAll
-    fun load() {
-        val dir = File(System.getProperty("llm.dir"))
-        assumeTrue(File(dir, "model.onnx").exists(), "run scripts/fetch_llm.sh first")
-        gen = OnnxTextGenerator(File(dir, "model.onnx"), BpeTokenizer.fromFile(File(dir, "tokenizer.json")))
-    }
-
-    @AfterAll
-    fun close() { if (::gen.isInitialized) gen.close() }
-
-    @Test
-    fun `greedy output matches the reference run`() {
-        val prompt = OnnxTextGenerator.chatPrompt(golden.str("system"), golden.str("user"))
+    @ParameterizedTest(name = "{0}") @MethodSource("models")
+    fun `greedy output matches the reference run`(m: LlmModel) = m.open().use { gen ->
+        val golden = Json.parseToJsonElement(File(Models.golden, "${m.name}/generate_golden.json").readText()).jsonObject
+        val prompt = gen.chatPrompt(golden.str("system"), golden.str("user"))
+        assertThat(prompt).isEqualTo(golden.str("prompt"))
         val max = golden.getValue("max_new_tokens").jsonPrimitive.int
         val streamed = mutableListOf<String>()
         val r = gen.generate(prompt, maxNewTokens = max, onText = { streamed += it })
@@ -47,19 +32,24 @@ class OnnxTextGeneratorTest {
         val same = ours.zip(ids).count { (a, b) -> a == b }
         assertThat(same.toDouble() / ids.size).isAtLeast(0.9)
         assertThat(r.newTokens).isEqualTo(ids.size)
-        println("LLM golden: $same/${ids.size} tokens identical to the reference")
         assertThat(streamed).hasSize(ids.size)
         // Prompt longer than one prefill chunk, so chunked prefill is exercised.
         assertThat(r.promptTokens).isGreaterThan(OnnxTextGenerator.PREFILL_CHUNK)
-        println("LLM laptop: prompt ${r.promptTokens} tokens, ${r.newTokens} new in ${r.millis} ms (%.1f tokens/s)".format(r.tokensPerSecond))
+        println("LLM ${m.name}: $same/${ids.size} tokens identical to the reference; laptop %.1f tokens/s".format(r.tokensPerSecond))
     }
 
-    @Test
-    fun `cancelling stops between tokens`() {
+    @ParameterizedTest(name = "{0}") @MethodSource("models")
+    fun `cancelling stops between tokens`(m: LlmModel) = m.open().use { gen ->
         var calls = 0
-        val r = gen.generate(OnnxTextGenerator.chatPrompt("Be brief.", "Count to fifty."), maxNewTokens = 50, cancelled = { calls++ >= 3 })
+        val r = gen.generate(gen.chatPrompt("Be brief.", "Count to fifty."), maxNewTokens = 50, cancelled = { calls++ >= 3 })
         assertThat(r.newTokens).isEqualTo(3)
     }
 
     private fun kotlinx.serialization.json.JsonObject.str(k: String) = getValue(k).jsonPrimitive.content
+
+    companion object {
+        @JvmStatic fun models(): List<LlmModel> = Models.present("generate_golden.json").also {
+            assumeTrue(it.isNotEmpty(), "run scripts/fetch_llm.sh first")
+        }
+    }
 }

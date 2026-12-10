@@ -26,6 +26,11 @@ data class MonthFacts(
     val biggest: Biggest?,
     /** "UPI" -> paise, biggest first. */
     val byMode: List<Pair<String, Long>>,
+    /** Hand-off from model 1: payments whose category it wasn't sure of, kept out of [categories]. */
+    val unsurePaise: Long = 0,
+    val unsureCount: Int = 0,
+    /** Hand-off from model 1: saving ideas it picked for this month ([TipBank]); not facts, so not in [lines]. */
+    val ideas: List<String> = emptyList(),
 ) {
     data class Category(val name: String, val nowPaise: Long, val beforePaise: Long)
     data class Payee(val name: String, val totalPaise: Long, val count: Int)
@@ -59,6 +64,7 @@ data class MonthFacts(
         if (uncategorisedPaise > 0 && outPaise > 0) {
             add("Without a category: ${r(uncategorisedPaise)} (${(uncategorisedPaise * 100 / outPaise)}% of spending, $uncategorisedCount payments)")
         }
+        if (unsurePaise > 0) add("Category not sure: ${r(unsurePaise)} ($unsureCount payments; don't say what these were)")
         if (frequentPayees.isNotEmpty()) add("Paid most often: " + frequentPayees.joinToString("; ") { "${it.name} ${it.count} times, ${r(it.totalPaise)}" })
         if (newPayees.isNotEmpty()) add("New this month: " + newPayees.joinToString("; ") { "${it.name} ${r(it.totalPaise)}" })
         biggest?.let { add("Biggest payment: ${r(it.amountPaise)} to ${it.payee} on ${it.day}") }
@@ -86,18 +92,21 @@ object InsightPrompt {
         appendLine("Facts about my spending:")
         facts.lines().forEach { appendLine("- $it") }
         appendLine()
-        appendLine("Reply in exactly this format, with no other text:")
-        appendLine("Summary: <two sentences on how this month went and what changed>")
-        appendLine("Tips:")
-        appendLine("- <one specific way to spend less next month>")
-        appendLine("- <another>")
-        appendLine("- <another>")
+        if (facts.ideas.isNotEmpty()) {
+            appendLine("Ideas that may fit (rewrite them to name a category or shop from the facts, or write better ones):")
+            facts.ideas.forEach { appendLine("- $it") }
+            appendLine()
+        }
+        appendLine("Reply with no other text, in this layout:")
+        appendLine("First a line that starts with \"Summary:\", followed by two sentences on how this month went and what changed.")
+        appendLine("Then a line with only \"Tips:\".")
+        appendLine("Then three lines that each start with \"- \", each one specific way to spend less next month.")
         appendLine()
         append("Good tips name a category or shop from the facts and suggest something simple, like cooking at home, " +
             "a weekly limit, or cancelling what isn't used. Do not suggest loans, investments or using a credit card.")
     }
 
-    fun prompt(facts: MonthFacts): String = OnnxTextGenerator.chatPrompt(SYSTEM, user(facts))
+    fun prompt(facts: MonthFacts, template: ChatTemplate = ChatTemplate.CHATML): String = template.prompt(SYSTEM, user(facts))
 
     /**
      * Splits the model's text into summary and tips and drops every sentence that states a number not
@@ -107,6 +116,7 @@ object InsightPrompt {
         val guard = FactGuard(facts)
         // Small models decorate: **bold**, "- Summary:", all tips on the "Tips:" line. Undo that first.
         val clean = output.replace("**", "").replace("__", "").replace(Regex("(?m)^#+\\s*"), "")
+            .replace(INLINE_TIPS_LABEL, "\nTips:")
         val lines = clean.lines().map { it.trim().replace(Regex("^[-•*]\\s+(?=(?i)(summary|tips)\\b)"), "") }.filter { it.isNotEmpty() }
         val tipsAt = lines.indexOfFirst { TIPS_LABEL.containsMatchIn(it) }
         val summaryPart = (if (tipsAt < 0) lines.takeWhile { !TIP_MARK.containsMatchIn(it) } else lines.take(tipsAt))
@@ -135,6 +145,8 @@ object InsightPrompt {
     private val SENTENCE = Regex("(?<=[.!?])\\s+")
     private val SUMMARY_LABEL = Regex("^(?i)summary\\s*:\\s*")
     private val TIPS_LABEL = Regex("^(?i)tips\\s*:?\\s*")
+    /** "…last month. Tips: cook at home…" on one line: start the tips on their own line. */
+    private val INLINE_TIPS_LABEL = Regex("(?<=[.!?])\\s+(?i)tips\\s*:")
 }
 
 /**
@@ -214,7 +226,7 @@ class InsightWriter(private val generator: OnnxTextGenerator, private val maxNew
     data class Outcome(val insight: WrittenInsight?, val raw: String, val generation: OnnxTextGenerator.Result)
 
     fun write(facts: MonthFacts, onText: (String) -> Unit = {}, cancelled: () -> Boolean = { false }): Outcome {
-        val g = generator.generate(InsightPrompt.prompt(facts), maxNewTokens, onText, cancelled)
+        val g = generator.generate(InsightPrompt.prompt(facts, generator.template), maxNewTokens, onText, cancelled)
         return Outcome(InsightPrompt.parse(g.text, facts), g.text, g)
     }
 }

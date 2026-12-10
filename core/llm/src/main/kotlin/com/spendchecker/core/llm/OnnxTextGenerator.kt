@@ -11,17 +11,19 @@ import java.nio.LongBuffer
 /**
  * Greedy text generation with a decoder-only ONNX export that has a key/value cache
  * (inputs `input_ids`, `attention_mask`, `position_ids`, `past_key_values.N.key|value`;
- * outputs `logits`, `present.N.key|value`), as exported by Hugging Face Optimum for Qwen2.
+ * outputs `logits`, `present.N.key|value`), as exported by Hugging Face Optimum (Qwen2, Qwen3, Llama/SmolLM2).
+ * Layer count and cache shape are read from the model's inputs; `position_ids` is fed only if the export has it.
  *
  * Deterministic on purpose: greedy decoding with the model's own repetition penalty, so the same facts
  * always give the same summary, and the laptop eval measures exactly what the phone will show.
  *
- * Memory: the prompt goes in [PREFILL_CHUNK]-token pieces, because logits are vocab-size (151,936) floats
+ * Memory: the prompt goes in [PREFILL_CHUNK]-token pieces, because logits are vocab-size (up to 151,936) floats
  * per position; only the last row is ever read.
  */
 class OnnxTextGenerator(
     modelFile: File,
     val tokenizer: BpeTokenizer,
+    val template: ChatTemplate = ChatTemplate.CHATML,
     threads: Int = 4,
     private val repetitionPenalty: Float = 1.1f,
 ) : Closeable {
@@ -37,7 +39,9 @@ class OnnxTextGenerator(
     private val kvShape: LongArray = (session.inputInfo.getValue("past_key_values.0.key").info as ai.onnxruntime.TensorInfo).shape
     private val kvHeads = kvShape[1]
     private val headDim = kvShape[3]
-    private val stopIds = setOf(tokenizer.id("<|im_end|>"), tokenizer.id("<|endoftext|>"))
+    private val hasPositionIds = "position_ids" in session.inputNames
+    private val stopIds = listOf("<|im_end|>", "<|endoftext|>").mapNotNull(tokenizer::idOrNull).toSet()
+        .also { require(it.isNotEmpty()) { "tokenizer has no end-of-turn token" } }
 
     data class Result(val text: String, val promptTokens: Int, val newTokens: Int, val millis: Long, val stoppedAtEnd: Boolean) {
         val tokensPerSecond: Double get() = if (millis == 0L) 0.0 else newTokens * 1000.0 / millis
@@ -99,7 +103,7 @@ class OnnxTextGenerator(
             val inputs = HashMap<String, OnnxTensorLike>()
             inputs["input_ids"] = longs(LongArray(ids.size) { ids[it].toLong() }, longArrayOf(1, n))
             inputs["attention_mask"] = longs(LongArray(pastLen + ids.size) { 1L }, longArrayOf(1, pastLen + n))
-            inputs["position_ids"] = longs(LongArray(ids.size) { (pastLen + it).toLong() }, longArrayOf(1, n))
+            if (hasPositionIds) inputs["position_ids"] = longs(LongArray(ids.size) { (pastLen + it).toLong() }, longArrayOf(1, n))
             for (l in 0 until layers) for (kv in KV) {
                 inputs["past_key_values.$l.$kv"] = (past?.get("present.$l.$kv")?.get() as OnnxTensorLike?)
                     ?: OnnxTensor.createTensor(env, java.nio.FloatBuffer.allocate(0), longArrayOf(1, kvHeads, 0, headDim)).also { owned += it }
@@ -131,9 +135,8 @@ class OnnxTextGenerator(
     companion object {
         const val PREFILL_CHUNK = 32
         private val KV = arrayOf("key", "value")
-
-        /** Qwen2.5's chat format: one system turn, one user turn, then the assistant's turn is left open. */
-        fun chatPrompt(system: String, user: String): String =
-            "<|im_start|>system\n$system<|im_end|>\n<|im_start|>user\n$user<|im_end|>\n<|im_start|>assistant\n"
     }
+
+    /** One system turn, one user turn, then the assistant's turn left open, in this model's chat format. */
+    fun chatPrompt(system: String, user: String): String = template.prompt(system, user)
 }

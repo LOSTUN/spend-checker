@@ -119,6 +119,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.espresso.core) // >= 3.7 needed on Android 17 (InputManager.getInstance removed)
     androidTestImplementation(libs.truth)
+    androidTestImplementation(project(":core:llm")) // LlmOnDeviceTest only; the app wires core:llm in later
 }
 
 // ---- Embedding model files (bge-small) -> APK assets/model/ (downloaded by scripts/fetch_model.sh, not in git) ----

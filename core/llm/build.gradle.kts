@@ -29,7 +29,7 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
-    systemProperty("llm.dir", rootProject.file("models/llm/qwen0.5b").absolutePath)
+    systemProperty("llm.root", rootProject.file("models/llm").absolutePath)
     systemProperty("golden.dir", file("golden").absolutePath)
     // The generator test decodes ~40 tokens on CPU: give it room, and show its timing line.
     maxHeapSize = "3g"

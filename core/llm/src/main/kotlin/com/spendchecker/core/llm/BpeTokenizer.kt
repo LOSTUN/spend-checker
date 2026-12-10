@@ -25,6 +25,7 @@ class BpeTokenizer private constructor(
     private val special: Map<String, Int>,
     private val split: Pattern,
     private val nfc: Boolean,
+    private val individualDigits: Boolean = false,
 ) {
     private val idToToken: Array<String?> = arrayOfNulls<String>((vocab.values + special.values).max() + 1).also { a ->
         vocab.forEach { (t, i) -> a[i] = t }
@@ -36,6 +37,7 @@ class BpeTokenizer private constructor(
     private val cache = HashMap<String, IntArray>()
 
     fun id(specialToken: String): Int = special[specialToken] ?: error("no special token $specialToken")
+    fun idOrNull(specialToken: String): Int? = special[specialToken]
 
     fun encode(text: String): IntArray {
         val out = ArrayList<Int>(text.length / 3 + 4)
@@ -64,6 +66,14 @@ class BpeTokenizer private constructor(
     private fun encodeOrdinary(text: String, out: MutableList<Int>) {
         if (text.isEmpty()) return
         val t = if (nfc) Normalizer.normalize(text, Normalizer.Form.NFC) else text
+        // SmolLM2-style "Digits(individual)" runs first: every digit becomes its own piece.
+        if (individualDigits) {
+            val d = DIGIT_RUNS.matcher(t)
+            while (d.find()) splitAndMerge(d.group(), out)
+        } else splitAndMerge(t, out)
+    }
+
+    private fun splitAndMerge(t: String, out: MutableList<Int>) {
         val m = split.matcher(t)
         while (m.find()) {
             val piece = m.group()
@@ -106,7 +116,7 @@ class BpeTokenizer private constructor(
             val special = root["added_tokens"]?.jsonArray.orEmpty()
                 .map { it.jsonObject }
                 .associate { it.getValue("content").jsonPrimitive.content to it.getValue("id").jsonPrimitive.int }
-            return BpeTokenizer(vocab, ranks, special, Pattern.compile(splitRegex(root)), usesNfc(root))
+            return BpeTokenizer(vocab, ranks, special, Pattern.compile(splitRegex(root)), usesNfc(root), individualDigits(root))
         }
 
         /** The pre-tokenizer's Split regex (Qwen2 keeps it inside a Sequence with ByteLevel). */
@@ -118,6 +128,17 @@ class BpeTokenizer private constructor(
             }
             return find(root["pre_tokenizer"] as? JsonObject) ?: GPT2_SPLIT
         }
+
+        private fun individualDigits(root: JsonObject): Boolean {
+            fun find(o: JsonObject?): Boolean {
+                if (o == null) return false
+                if (o["type"]?.jsonPrimitive?.content == "Digits") return o["individual_digits"]?.jsonPrimitive?.content == "true"
+                return o["pretokenizers"]?.jsonArray?.any { find(it.jsonObject) } == true
+            }
+            return find(root["pre_tokenizer"] as? JsonObject)
+        }
+
+        private val DIGIT_RUNS: Pattern = Pattern.compile("\\p{N}|[^\\p{N}]+")
 
         private fun usesNfc(root: JsonObject): Boolean {
             val n = root["normalizer"] as? JsonObject ?: return false

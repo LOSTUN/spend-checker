@@ -1,6 +1,7 @@
 {
  "system": "You are a helpful assistant. Answer in plain English.",
  "user": "In two short sentences, why is it useful to track monthly spending?",
+ "prompt": "<|im_start|>system\nYou are a helpful assistant. Answer in plain English.<|im_end|>\n<|im_start|>user\nIn two short sentences, why is it useful to track monthly spending?<|im_end|>\n<|im_start|>assistant\n",
  "max_new_tokens": 40,
  "token_ids": [
   37119,

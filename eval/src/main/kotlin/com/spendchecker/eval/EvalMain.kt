@@ -1,6 +1,8 @@
 package com.spendchecker.eval
 
 import com.spendchecker.core.categorize.Categorizer
+import com.spendchecker.core.llm.LlmModel
+
 import com.spendchecker.core.categorize.EmbeddingCategorizer
 import com.spendchecker.core.categorize.MerchantDictionary
 import com.spendchecker.core.categorize.VectorMath
@@ -41,12 +43,16 @@ data class Dataset(val name: String, val dataFile: File, val lockFile: File) {
  * ./gradlew :eval:run --args=--learn-sim -> replay REAL in date order: fixes vs memory vs learned head
  * ./gradlew :eval:run --args=--export-pretrain -> write the public pretraining examples for the app
  * ./gradlew :eval:run --args=--details   -> list TRAIN misses (test misses are never printed)
- * ./gradlew :eval:run --args="--insights [--llm qwen1.5b] [--limit N] [--with-test]" -> AI month summary on TRAIN months
- *                                          (usable rate, checks, speed); --with-test adds the locked TEST months
+ * ./gradlew :eval:run --args="--insights [--llm qwen1.5b] [--variant A|B|C|D] [--limit N] [--with-test]"
+ *                                       -> AI month summary (model 2) fed by model 1, TRAIN outputs printed
+ * ./gradlew :eval:run --args="--llm-bakeoff [--variant B,D] [--with-test]" -> every fetched summary model × hand-off
+ *                                          variant: score, file size, time, memory (docs/LLM_BAKEOFF.md)
+ * ./gradlew :eval:run --args="--llm-golden <name>" -> lock core/llm's generator golden for a model Python can't run
  *
  * Real SMS live in eval/data/real/ (git-ignored, see eval/data/README.md); without them only SYNTHETIC runs.
  */
 fun main(args: Array<String>) {
+    args.indexOf("--llm-golden").takeIf { it >= 0 }?.let { LlmGolden.write(args[it + 1]); return }
     val datasets = listOf(
         Dataset("REAL", File("eval/data/real/labelled_real.csv"), File("eval/data/real/test_set.lock")),
         Dataset("SYNTHETIC", File("eval/data/labelled.csv"), File("eval/data/test_set.lock")),
@@ -86,12 +92,20 @@ fun main(args: Array<String>) {
         exportPretrain(LearnSim(dictionary, provider, which.categorizer(provider)), datasets.first { it.name == "SYNTHETIC" }.train)
         return
     }
-    if ("--insights" in args) {
-        val real = requireNotNull(datasets.firstOrNull { it.name == "REAL" }) { "--insights needs the real set" }
-        val limit = args.indexOf("--limit").takeIf { it >= 0 }?.let { args[it + 1].toInt() } ?: Int.MAX_VALUE
-        val llm = args.indexOf("--llm").takeIf { it >= 0 }?.let { args[it + 1] } ?: "qwen0.5b"
-        println("AI model: $llm")
-        InsightsEval.run(real.train, real.test, File("models/llm/$llm"), limit, withTest = "--with-test" in args)
+    if ("--insights" in args || "--llm-bakeoff" in args) {
+        val real = requireNotNull(datasets.firstOrNull { it.name == "REAL" }) { "the AI summary eval needs the real set" }
+        requireNotNull(provider) { "the AI summary eval needs model 1 (scripts/fetch_model.sh)" }
+        // Model 1 exactly as the eval's end-to-end column: dictionary + bge-small.
+        val setup = InsightsEval.Setup(Categorizer(dictionary, which.categorizer(provider)), provider)
+        val variants = args.indexOf("--variant").takeIf { it >= 0 }?.let { args[it + 1].split(',').map(InsightsEval.Variant::valueOf) }
+        if ("--llm-bakeoff" in args) {
+            InsightsEval.bakeoff(setup, real.train, real.test, variants ?: InsightsEval.Variant.entries, withTest = "--with-test" in args)
+        } else {
+            val limit = args.indexOf("--limit").takeIf { it >= 0 }?.let { args[it + 1].toInt() } ?: Int.MAX_VALUE
+            val llm = args.indexOf("--llm").takeIf { it >= 0 }?.let { args[it + 1] } ?: "qwen0.5b"
+            InsightsEval.run(setup, real.train, real.test, LlmModel(File("models/llm/$llm")), variants?.single() ?: InsightsEval.Variant.D,
+                limit, withTest = "--with-test" in args)
+        }
         return
     }
     if ("--learn-sim" in args) {

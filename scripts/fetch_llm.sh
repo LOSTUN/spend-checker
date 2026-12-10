@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Downloads an optional on-device AI model for the Insights summary, pinned to one revision, verifies
 # checksums, and packs the zip testers copy to their phone (Insights -> "Add AI model").
-#   scripts/fetch_llm.sh [qwen0.5b|qwen1.5b]                         default qwen0.5b
+#   scripts/fetch_llm.sh [qwen0.5b|qwen1.5b|qwen3-0.6b|qwen3-1.7b|smollm2-1.7b]   default qwen0.5b
 #   models/llm/<name>/{model.onnx,tokenizer.json,config.json}       git-ignored
 #   models/llm/spendchecker-llm-<name>.zip                           what testers import
-# Models: Qwen2.5-0.5B / 1.5B-Instruct (Apache-2.0), ONNX int8 exports by onnx-community (same tokenizer).
+# Models (all Apache-2.0, ONNX int8): Qwen2.5-0.5B / 1.5B-Instruct and Qwen3-0.6B / 1.7B (onnx-community),
+# SmolLM2-1.7B-Instruct (HuggingFaceTB). Compared in docs/LLM_BAKEOFF.md.
 # int8 rather than q4: the q4 files keep the 151k-token embedding table in fp32 and are larger;
 # q4f16 needs fp16 CPU kernels.
 set -euo pipefail
@@ -14,6 +15,9 @@ NAME="${1:-qwen0.5b}"
 case "$NAME" in
   qwen0.5b) REPO="onnx-community/Qwen2.5-0.5B-Instruct"; REV="22942cb7d7ba4cc81bb4673549ca4d4614469b5e"; ID="qwen2.5-0.5b-instruct-int8" ;;  # 512 MB
   qwen1.5b) REPO="onnx-community/Qwen2.5-1.5B-Instruct"; REV="d54957e3af1be04546436e874a60fe386041b244"; ID="qwen2.5-1.5b-instruct-int8" ;;  # 1.58 GB
+  qwen3-0.6b) REPO="onnx-community/Qwen3-0.6B-ONNX"; REV="79346d370dfae34801d26993fda9ae2372900fd0"; ID="qwen3-0.6b-int8" ;;  # 618 MB
+  qwen3-1.7b) REPO="onnx-community/Qwen3-1.7B-ONNX"; REV="3231b522c6e703b2f9b3cd8ea27426a1289a02f2"; ID="qwen3-1.7b-int8" ;;  # 1.74 GB
+  smollm2-1.7b) REPO="HuggingFaceTB/SmolLM2-1.7B-Instruct"; REV="31b70e2e869a7173562077fd711b654946d38674"; ID="smollm2-1.7b-instruct-int8" ;;  # 1.71 GB
   *) echo "unknown model $NAME"; exit 1 ;;
 esac
 OUT="models/llm/$NAME"

@@ -32,6 +32,23 @@ class InsightPromptTest {
     }
 
     @Test
+    fun `model 1 hand-off - not-sure line is a fact, ideas go in the prompt but not in the facts`() {
+        val f = facts.copy(unsurePaise = 1_200_00, unsureCount = 3, ideas = listOf("Cook at home two nights a week."))
+        assertThat(f.lines()).contains("Category not sure: ₹1,200 (3 payments; don't say what these were)")
+        assertThat(f.lines().joinToString()).doesNotContain("Cook at home")
+        val user = InsightPrompt.user(f)
+        assertThat(user).contains("Ideas that may fit")
+        assertThat(user).contains("- Cook at home two nights a week.")
+        assertThat(InsightPrompt.user(facts)).doesNotContain("Ideas that may fit")
+    }
+
+    @Test
+    fun `qwen3 prompt turns thinking off`() {
+        assertThat(InsightPrompt.prompt(facts, ChatTemplate.QWEN3_NO_THINK)).endsWith("<|im_start|>assistant\n<think>\n\n</think>\n\n")
+        assertThat(InsightPrompt.prompt(facts)).endsWith("<|im_start|>assistant\n")
+    }
+
+    @Test
     fun `guard passes known numbers, spoken rounding and small counts`() {
         val g = NumberGuard(facts.lines())
         assertThat(g.ok("You spent ₹43,856 this month, ₹34,867 more than last month.")).isTrue()
@@ -89,6 +106,9 @@ class InsightPromptTest {
     fun `parse undoes the decorations small models add`() {
         val bold = "**Summary:** You spent ₹43,856 so far. Food & Dining rose to ₹4,728.\n\n**Tips:**\n1. Cook at home more often.\n2. Set a weekly limit for Swiggy."
         assertThat(InsightPrompt.parse(bold, facts)!!.tips).containsExactly("Cook at home more often.", "Set a weekly limit for Swiggy.").inOrder()
+        val sameLine = "Summary: You spent ₹43,856 so far. Tips: Set a weekly limit for Swiggy. Cook at home more often."
+        assertThat(InsightPrompt.parse(sameLine, facts)!!.summary).isEqualTo("You spent ₹43,856 so far.")
+        assertThat(InsightPrompt.parse(sameLine, facts)!!.tips).containsExactly("Set a weekly limit for Swiggy.", "Cook at home more often.").inOrder()
         val inline = "- Summary: You spent ₹43,856 so far.\n- Tips: - Cook at home more often. - Set a weekly limit for Swiggy. - Cancel what you don't use."
         val w = InsightPrompt.parse(inline, facts)!!
         assertThat(w.summary).isEqualTo("You spent ₹43,856 so far.")
