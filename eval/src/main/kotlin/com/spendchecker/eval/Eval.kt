@@ -3,6 +3,8 @@ package com.spendchecker.eval
 import com.spendchecker.core.categorize.Categorizer
 import com.spendchecker.core.categorize.DefaultCategories
 import com.spendchecker.core.categorize.EmbeddingCategorizer
+import com.spendchecker.core.categorize.LearnContext
+import com.spendchecker.core.categorize.PersonalLearner
 import com.spendchecker.core.model.CategorySource
 import com.spendchecker.core.model.Direction
 import com.spendchecker.core.model.Money
@@ -58,6 +60,8 @@ data class Report(
     val parseExact: Ratio, val merchantMatch: Ratio,
     val categoryDictionary: Ratio, val categoryModel: Ratio, val categoryModelUnknown: Ratio,
     val categoryEndToEnd: Ratio,
+    /** End-to-end as the app ships on day one: + PersonalLearner with public pretraining, before any fix. */
+    val categoryDayOne: Ratio = Ratio(0, 0),
     val qrOnly: Ratio,
     val avgMicrosPerSms: Double,
     val paymentModes: Map<String, Int> = emptyMap(),
@@ -75,12 +79,14 @@ class Evaluator(
     private val dictionaryOnly: Categorizer,
     private val withModel: Categorizer?,
     private val model: EmbeddingCategorizer? = null,
+    private val dayOne: PersonalLearner? = null,
 ) {
     fun run(rows: List<LabelledSms>): Report {
         var tp = 0; var fp = 0; var fn = 0
         var parseHit = 0; var parseTotal = 0
         var merchantHit = 0; var merchantTotal = 0
         var dictHit = 0; var modelHit = 0; var modelTotal = 0; var unkHit = 0; var unkTotal = 0
+        var dayOneHit = 0
         var e2eHit = 0; var catTotal = 0; var qrOnly = 0; var txnTotal = 0
         val misses = mutableListOf<String>()
         val unknown = mutableListOf<UnknownShop>()
@@ -123,6 +129,14 @@ class Evaluator(
                     if (d.categoryId == row.category) dictHit++
                     val e2e = (withModel ?: dictionaryOnly).categorize(key, display, dir)
                     if (e2e.categoryId == row.category) e2eHit++
+                    if (dayOne != null && withModel != null) {
+                        val p = extracted.txn
+                        val d1 = withModel.categorize(key, display, dir, learned = { k, disp ->
+                            if (!PersonalLearner.learnable(k, dir)) null
+                            else dayOne.suggest(disp, LearnContext(p.mode, PersonalLearner.upiHandle(p.payeeId), p.amountPaise))
+                        })
+                        if (d1.categoryId == row.category) dayOneHit++
+                    }
                     else misses += "${row.id}: '$display' expected=${row.category} got=${e2e.categoryId} (${e2e.source}, %.2f)".format(e2e.confidence)
                     if (model != null && dir == Direction.DEBIT) {
                         val m = model.match(display)?.categoryId ?: DefaultCategories.UNCATEGORISED
@@ -145,6 +159,7 @@ class Evaluator(
             categoryModel = Ratio(modelHit, modelTotal),
             categoryModelUnknown = Ratio(unkHit, unkTotal),
             categoryEndToEnd = Ratio(e2eHit, catTotal),
+            categoryDayOne = Ratio(dayOneHit, if (dayOne != null) catTotal else 0),
             qrOnly = Ratio(qrOnly, txnTotal),
             paymentModes = modes,
             payeeShown = Ratio(payeeHit, txnTotal),
@@ -165,6 +180,7 @@ fun Report.format(title: String): String = """
     |Category (model only)  : $categoryModel   [debits]
     |  ...unknown merchants : $categoryModelUnknown   [fallback rule: needs >= 70%]
     |Category (end-to-end)  : $categoryEndToEnd
+    |  ...with learner, day 1: $categoryDayOne   [public pretraining, before any fix]
     |Payment modes          : ${paymentModes.entries.sortedByDescending { it.value }.joinToString(" · ") { "${it.key} ${it.value}" }}
     |Payee id shown         : $payeeShown of transactions (the rest: SMS names no payee)
     |QR-only payments       : $qrOnly of transactions name no shop (category not scored)

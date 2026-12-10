@@ -1,6 +1,9 @@
 package com.spendchecker.app.ui
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
+import com.spendchecker.app.work.CategorizeWorker
+import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.lifecycle.viewModelScope
 import com.spendchecker.app.work.ScanStatus
 import com.spendchecker.app.work.ScanStatusSource
@@ -48,6 +51,7 @@ data class FixDone(val message: String, val undo: FixUndo)
 class TransactionsViewModel @Inject constructor(
     private val repository: TransactionRepository,
     scanStatusSource: ScanStatusSource,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     /** Loading screen on the first scan; "Updated 4:21 PM · 3 new payments" afterwards. */
@@ -100,10 +104,13 @@ class TransactionsViewModel @Inject constructor(
             val name = state.value.categories[categoryId]?.name ?: categoryId
             val message = if (allFromShop) "${payeeName(txn).replaceFirstChar(Char::uppercase)}: always $name" else "Moved to $name"
             fixes.send(FixDone(message, undo))
+            CategorizeWorker.enqueue(appContext, relearn = true)
         }
     }
 
-    fun undo(fix: FixDone) { viewModelScope.launch { repository.undoFix(fix.undo) } }
+    fun undo(fix: FixDone) {
+        viewModelScope.launch { repository.undoFix(fix.undo); CategorizeWorker.enqueue(appContext, relearn = true) }
+    }
 
     fun setExcluded(txn: TransactionEntity, excluded: Boolean) {
         viewModelScope.launch { repository.setExcluded(txn.id, excluded) }

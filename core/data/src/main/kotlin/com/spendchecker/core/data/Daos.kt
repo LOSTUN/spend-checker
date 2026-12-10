@@ -76,6 +76,14 @@ interface TransactionDao {
     /** Re-queue rows the model could not place, e.g. after a better model ships. */
     @Query("UPDATE transactions SET categorized_at = NULL WHERE category_source = 'NONE'")
     suspend fun requeueUncategorised(): Int
+
+    /** After a fix: every guess (model, learned, or none) gets another look with what the fix taught. */
+    @Query("UPDATE transactions SET categorized_at = NULL WHERE category_source IN ('MODEL', 'LEARNED', 'NONE')")
+    suspend fun requeueGuesses(): Int
+
+    /** Payments the user categorised themselves: what the learner learns from. Newest first. */
+    @Query("SELECT * FROM transactions WHERE category_source = 'USER' ORDER BY updated_at DESC")
+    suspend fun userCategorised(): List<TransactionEntity>
 }
 
 @Dao

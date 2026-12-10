@@ -179,6 +179,7 @@ private fun sourceLabel(source: CategorySource) = when (source) {
     CategorySource.DICTIONARY -> "known shop"
     CategorySource.MODEL -> "guessed by the on-device model"
     CategorySource.NONE -> "not decided yet"
+    CategorySource.LEARNED -> "learned from similar shops"
 }
 
 private val DATE_TIME = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a")

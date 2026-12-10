@@ -3,6 +3,9 @@ package com.spendchecker.core.data
 import androidx.room.withTransaction
 import com.spendchecker.core.categorize.CategoryResult
 import com.spendchecker.core.categorize.Categorizer
+import com.spendchecker.core.categorize.LearnExample
+import com.spendchecker.core.categorize.LearnContext
+import com.spendchecker.core.categorize.PersonalLearner
 import com.spendchecker.core.categorize.DefaultCategories
 import com.spendchecker.core.categorize.EmbeddingCategorizer
 import com.spendchecker.core.categorize.EmbeddingProvider
@@ -73,7 +76,12 @@ class TransactionRepository(
     }
 
     /** Categorises up to [batchSize] pending transactions. Returns how many were processed. */
-    suspend fun categorizePending(categorizer: Categorizer, modelVersion: String?, batchSize: Int = 200): Int {
+    suspend fun categorizePending(
+        categorizer: Categorizer,
+        modelVersion: String?,
+        batchSize: Int = 200,
+        learner: PersonalLearner? = null,
+    ): Int {
         val pending = txns.pendingCategorisation(batchSize)
         if (pending.isEmpty()) return 0
         val overrides = db.overrideDao().getAll().associate { it.merchantKey to it.categoryId }
@@ -85,6 +93,10 @@ class TransactionRepository(
                     t.merchantKey, t.merchantDisplay, t.direction,
                     overrides = { overrides[it] },
                     cache = { key, _ -> cache[key]?.let { CategoryResult(it.categoryId, CategorySource.MODEL, it.confidence) } },
+                    learned = { key, display ->
+                        if (learner == null || !PersonalLearner.learnable(key, t.direction)) null
+                        else learner.suggest(display, LearnContext(t.paymentMode, PersonalLearner.upiHandle(t.payeeId), t.amountPaise))
+                    },
                 )
                 txns.updateCategory(t.id, r.categoryId, r.source, r.confidence, now)
                 if (r.source == CategorySource.MODEL && modelVersion != null && t.merchantKey !in cache) {
@@ -94,6 +106,16 @@ class TransactionRepository(
         }
         return pending.size
     }
+
+    /** One example per fixed shop (its latest fix), for PersonalLearner. Only shops the learner can match on. */
+    suspend fun learnExamples(): List<LearnExample> =
+        txns.userCategorised()
+            .filter { PersonalLearner.learnable(it.merchantKey, it.direction) }
+            .distinctBy { it.merchantKey }
+            .map { LearnExample(it.merchantDisplay, it.paymentMode, PersonalLearner.upiHandle(it.payeeId), it.amountPaise, it.categoryId) }
+
+    /** After a fix or undo: re-check every guessed row so what the fix taught reaches similar shops. */
+    suspend fun requeueGuesses(): Int = txns.requeueGuesses()
 
     /**
      * Category anchor vectors for [provider], from the DB when present for this anchor version,

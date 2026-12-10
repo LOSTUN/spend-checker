@@ -8,6 +8,9 @@ data class CategoryResult(val categoryId: String, val source: CategorySource, va
 /** A user's "fix-a-category" choices, keyed by merchant key. */
 fun interface OverrideLookup { fun categoryFor(merchantKey: String): String? }
 
+/** What the user's fixes taught (PersonalLearner), for one payment; null = no confident suggestion. */
+fun interface LearnedLookup { fun suggest(merchantKey: String, merchantDisplay: String): CategoryResult? }
+
 /** Previously computed model results, keyed by merchant key (valid for one model version). */
 fun interface ModelCacheLookup { fun cached(merchantKey: String, modelVersion: String): CategoryResult? }
 
@@ -19,9 +22,10 @@ fun interface ModelCacheLookup { fun cached(merchantKey: String, modelVersion: S
  *      QR-only UPI payments ("upi:<id>", no shop name) stop here as uncategorised: nothing to match on,
  *      so they wait for the user's fix, which then applies to every payment to that QR code
  *   3. merchant dictionary      (DICTIONARY, 1.0)
- *   4. cached model result      (MODEL)
- *   5. embedding model          (MODEL, cosine score) — debits only
- *   6. credits default to income, everything else to uncategorised (NONE)
+ *   4. learned from user fixes  (LEARNED) — similar fixed shop, or the small learned layer; debits only
+ *   5. cached model result      (MODEL)
+ *   6. embedding model          (MODEL, cosine score) — debits only
+ *   7. credits default to income, everything else to uncategorised (NONE)
  */
 class Categorizer(
     private val dictionary: MerchantDictionary,
@@ -33,6 +37,7 @@ class Categorizer(
         direction: Direction,
         overrides: OverrideLookup = OverrideLookup { null },
         cache: ModelCacheLookup = ModelCacheLookup { _, _ -> null },
+        learned: LearnedLookup = LearnedLookup { _, _ -> null },
     ): CategoryResult {
         overrides.categoryFor(merchantKey)?.let { return CategoryResult(it, CategorySource.USER, 1f) }
 
@@ -51,6 +56,8 @@ class Categorizer(
         if (direction == Direction.CREDIT) {
             return CategoryResult(DefaultCategories.INCOME, CategorySource.DICTIONARY, 0.5f)
         }
+
+        if (merchantKey != UNKNOWN_KEY) learned.suggest(merchantKey, merchantDisplay)?.let { return it }
 
         if (model != null && merchantKey != UNKNOWN_KEY) {
             cache.cached(merchantKey, model.modelVersion)?.let { return it }

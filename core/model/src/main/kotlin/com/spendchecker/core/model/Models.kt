@@ -13,7 +13,8 @@ enum class PaymentMode(val label: String) {
 }
 
 /** Where a transaction's category came from (cheapest first). */
-enum class CategorySource { USER, DICTIONARY, MODEL, NONE }
+/** LEARNED = similar to a shop the user fixed, or the small learned layer (see PersonalLearner). */
+enum class CategorySource { USER, DICTIONARY, MODEL, NONE, LEARNED }
 
 /**
  * An SMS as read from the inbox or receiver. Lives in memory only: it is never

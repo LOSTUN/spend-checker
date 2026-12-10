@@ -4,7 +4,10 @@ import android.content.Context
 import com.spendchecker.app.SafeLog
 import com.spendchecker.core.categorize.Categorizer
 import com.spendchecker.core.categorize.EmbeddingCategorizer
+import com.spendchecker.core.categorize.LearnExample
 import com.spendchecker.core.categorize.MerchantDictionary
+import com.spendchecker.core.categorize.PersonalLearner
+import com.spendchecker.core.categorize.VectorMath
 import com.spendchecker.core.data.TransactionRepository
 import com.spendchecker.core.embedding.MiniLmEmbeddingProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -25,7 +28,13 @@ class ModelHolder @Inject constructor(
     private val repository: TransactionRepository,
     private val dictionary: MerchantDictionary,
 ) {
-    data class Loaded(val categorizer: Categorizer, val modelVersion: String?)
+    /** [embed] is null when the model couldn't load; then nothing is learned (rules + dictionary only). */
+    data class Loaded(
+        val categorizer: Categorizer,
+        val modelVersion: String?,
+        val embed: ((String) -> FloatArray)? = null,
+        val dimension: Int = 0,
+    )
 
     private val mutex = Mutex()
     private var loaded: Loaded? = null
@@ -41,10 +50,32 @@ class ModelHolder @Inject constructor(
             val anchors = repository.loadOrComputeAnchors(provider)
             val model = EmbeddingCategorizer(provider, precomputedAnchors = anchors)
             SafeLog.d("model ready in ${(System.nanoTime() - start) / 1_000_000} ms")
-            Loaded(Categorizer(dictionary, model), provider.modelVersion)
+            // Shop-name vectors, kept for the process lifetime: public examples and fixed shops are re-used
+            // every time the learner is rebuilt. Bounded so a long-running process can't grow it forever.
+            val vectors = object : LinkedHashMap<String, FloatArray>(256, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, FloatArray>?) = size > 2_000
+            }
+            val embed: (String) -> FloatArray = { text ->
+                synchronized(vectors) { vectors[text] } ?: VectorMath.l2Normalize(provider.embed(listOf(text)).single())
+                    .also { synchronized(vectors) { vectors[text] = it } }
+            }
+            Loaded(Categorizer(dictionary, model), provider.modelVersion, embed, provider.dimension)
         } catch (t: Throwable) {
             SafeLog.d("model unavailable (${t.javaClass.simpleName}); dictionary only")
             Loaded(Categorizer(dictionary), null)
+        }
+    }
+
+    private val publicExamples by lazy { PersonalLearner.publicExamples(dictionary) }
+
+    /** A learner built from the user's current fixes (public pretraining + fixes); null without the model. */
+    suspend fun learner(fixes: List<LearnExample>): PersonalLearner? {
+        val l = get()
+        val embed = l.embed ?: return null
+        return withContext(Dispatchers.Default) {
+            runCatching { PersonalLearner(embed, l.dimension, publicExamples, fixes) }
+                .onFailure { SafeLog.d("learner unavailable (${it.javaClass.simpleName})") }
+                .getOrNull()
         }
     }
 

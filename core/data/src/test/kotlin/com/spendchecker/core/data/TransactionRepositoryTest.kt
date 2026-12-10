@@ -136,6 +136,31 @@ class TransactionRepositoryTest {
     }
 
     @Test
+    fun `a fix teaches similar shops after the guesses are re-checked`() = runTest {
+        val gupta = repo.record(txn(), NormalizedMerchant("gupta kirana store", "Gupta Kirana Store"))!!
+        val sharma = repo.record(txn(), NormalizedMerchant("sharma kirana store", "Sharma Kirana Store"))!!
+        val categorizer = Categorizer(MerchantDictionary.loadDefault())
+        repo.categorizePending(categorizer, null)
+        assertThat(db.transactionDao().get(sharma)!!.categoryId).isEqualTo("uncategorised")
+
+        repo.fixCategory(db.transactionDao().get(gupta)!!, "groceries", allFromShop = true)
+        val fixes = repo.learnExamples()
+        assertThat(fixes.map { it.display }).containsExactly("Gupta Kirana Store")
+        val provider = com.spendchecker.core.categorize.FakeEmbeddingProviderForData()
+        val learner = com.spendchecker.core.categorize.PersonalLearner(
+            { com.spendchecker.core.categorize.VectorMath.l2Normalize(provider.embed(listOf(it)).single()) },
+            provider.dimension, emptyList(), fixes,
+        )
+        assertThat(repo.requeueGuesses()).isEqualTo(1)  // only the guess, never the user's fix
+        repo.categorizePending(categorizer, null, learner = learner)
+
+        val row = db.transactionDao().get(sharma)!!
+        assertThat(row.categoryId).isEqualTo("groceries")
+        assertThat(row.categorySource).isEqualTo(CategorySource.LEARNED)
+        assertThat(db.transactionDao().get(gupta)!!.categorySource).isEqualTo(CategorySource.USER)
+    }
+
+    @Test
     fun `categorizePending uses dictionary and marks rows done even when nothing matches`() = runTest {
         val a = repo.record(txn(), swiggy)!!
         val b = repo.record(txn(), NormalizedMerchant("qwerty", "Qwerty"))!!

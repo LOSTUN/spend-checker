@@ -1,0 +1,429 @@
+[
+    {
+        "display": "Swiggy",
+        "mode": "UPI",
+        "amountPaise": 50000,
+        "categoryId": "food"
+    },
+    {
+        "display": "Amazon",
+        "mode": "CREDIT_CARD",
+        "amountPaise": 129900,
+        "categoryId": "shopping"
+    },
+    {
+        "display": "Swiggy",
+        "mode": "UPI",
+        "amountPaise": 50000,
+        "categoryId": "food"
+    },
+    {
+        "display": "Zomato",
+        "mode": "CREDIT_CARD",
+        "amountPaise": 245000,
+        "categoryId": "food"
+    },
+    {
+        "display": "Uber",
+        "mode": "UPI",
+        "amountPaise": 15000,
+        "categoryId": "transport"
+    },
+    {
+        "display": "ATM withdrawal",
+        "mode": "ATM_CASH",
+        "amountPaise": 200000,
+        "categoryId": "cash"
+    },
+    {
+        "display": "Netflix",
+        "mode": "UPI",
+        "amountPaise": 34900,
+        "categoryId": "entertainment"
+    },
+    {
+        "display": "Myntra",
+        "mode": "CREDIT_CARD",
+        "amountPaise": 89900,
+        "categoryId": "shopping"
+    },
+    {
+        "display": "BigBasket",
+        "mode": "UPI",
+        "amountPaise": 65000,
+        "categoryId": "groceries"
+    },
+    {
+        "display": "Ola",
+        "mode": "UPI",
+        "amountPaise": 30000,
+        "categoryId": "transport"
+    },
+    {
+        "display": "JioMart",
+        "mode": "UPI",
+        "amountPaise": 99900,
+        "categoryId": "groceries"
+    },
+    {
+        "display": "IRCTC",
+        "mode": "CARD",
+        "amountPaise": 184550,
+        "categoryId": "travel"
+    },
+    {
+        "display": "Airtel",
+        "mode": "UPI",
+        "amountPaise": 59900,
+        "categoryId": "bills"
+    },
+    {
+        "display": "Spotify",
+        "mode": "CREDIT_CARD",
+        "amountPaise": 11900,
+        "categoryId": "entertainment"
+    },
+    {
+        "display": "Rapido",
+        "mode": "UPI",
+        "amountPaise": 8600,
+        "categoryId": "transport"
+    },
+    {
+        "display": "Apollo Pharmacy",
+        "mode": "UPI",
+        "amountPaise": 43200,
+        "categoryId": "health"
+    },
+    {
+        "display": "Croma",
+        "mode": "CREDIT_CARD",
+        "amountPaise": 1299900,
+        "categoryId": "shopping"
+    },
+    {
+        "display": "UPI transfer",
+        "mode": "UPI",
+        "upiHandle": "ybl",
+        "amountPaise": 150000,
+        "categoryId": "transfers"
+    },
+    {
+        "display": "Cult Fit",
+        "mode": "UPI",
+        "amountPaise": 129900,
+        "categoryId": "health"
+    },
+    {
+        "display": "BookMyShow",
+        "mode": "CREDIT_CARD",
+        "amountPaise": 64000,
+        "categoryId": "entertainment"
+    },
+    {
+        "display": "Sagar Ratna",
+        "mode": "UPI",
+        "amountPaise": 34900,
+        "categoryId": "food"
+    },
+    {
+        "display": "Haldiram Restaurant",
+        "mode": "UPI",
+        "amountPaise": 12000,
+        "categoryId": "food"
+    },
+    {
+        "display": "Chai Point Cafe",
+        "mode": "UPI",
+        "amountPaise": 49900,
+        "categoryId": "food"
+    },
+    {
+        "display": "Anand Bhavan",
+        "mode": "CARD",
+        "amountPaise": 149900,
+        "categoryId": "food"
+    },
+    {
+        "display": "Punjabi Dhaba",
+        "mode": "UPI",
+        "amountPaise": 4900,
+        "categoryId": "food"
+    },
+    {
+        "display": "Kwality Bakery",
+        "mode": "UPI",
+        "amountPaise": 8600,
+        "categoryId": "food"
+    },
+    {
+        "display": "Biryani Blues",
+        "mode": "UPI",
+        "amountPaise": 89900,
+        "categoryId": "food"
+    },
+    {
+        "display": "Momo Corner",
+        "mode": "UPI",
+        "amountPaise": 8600,
+        "categoryId": "food"
+    },
+    {
+        "display": "Udupi Tiffin Center",
+        "mode": "UPI",
+        "amountPaise": 120000,
+        "categoryId": "food"
+    },
+    {
+        "display": "Sharma Kirana Store",
+        "mode": "UPI",
+        "amountPaise": 4900,
+        "categoryId": "groceries"
+    },
+    {
+        "display": "Fresh Fruits Corner",
+        "mode": "CARD",
+        "amountPaise": 89900,
+        "categoryId": "groceries"
+    },
+    {
+        "display": "Gupta Provision Store",
+        "mode": "UPI",
+        "amountPaise": 19900,
+        "categoryId": "groceries"
+    },
+    {
+        "display": "Mother Dairy Booth",
+        "mode": "UPI",
+        "amountPaise": 4900,
+        "categoryId": "groceries"
+    },
+    {
+        "display": "Nature Fresh Supermart",
+        "mode": "UPI",
+        "amountPaise": 8600,
+        "categoryId": "groceries"
+    },
+    {
+        "display": "Patel Vegetable Market",
+        "mode": "UPI",
+        "amountPaise": 49900,
+        "categoryId": "groceries"
+    },
+    {
+        "display": "Ratnadeep Supermarket",
+        "mode": "UPI",
+        "amountPaise": 49900,
+        "categoryId": "groceries"
+    },
+    {
+        "display": "Lifestyle Fashion",
+        "mode": "UPI",
+        "amountPaise": 8600,
+        "categoryId": "shopping"
+    },
+    {
+        "display": "Reliance Trends",
+        "mode": "CARD",
+        "amountPaise": 8600,
+        "categoryId": "shopping"
+    },
+    {
+        "display": "Max Fashion",
+        "mode": "UPI",
+        "amountPaise": 89900,
+        "categoryId": "shopping"
+    },
+    {
+        "display": "Pantaloons",
+        "mode": "UPI",
+        "amountPaise": 49900,
+        "categoryId": "shopping"
+    },
+    {
+        "display": "Vijay Sales Electronics",
+        "mode": "UPI",
+        "amountPaise": 4900,
+        "categoryId": "shopping"
+    },
+    {
+        "display": "Shoppers Stop",
+        "mode": "UPI",
+        "amountPaise": 120000,
+        "categoryId": "shopping"
+    },
+    {
+        "display": "Mobile World Accessories",
+        "mode": "UPI",
+        "amountPaise": 8600,
+        "categoryId": "shopping"
+    },
+    {
+        "display": "Delhi Metro Rail",
+        "mode": "UPI",
+        "amountPaise": 149900,
+        "categoryId": "transport"
+    },
+    {
+        "display": "Meru Cabs",
+        "mode": "UPI",
+        "amountPaise": 120000,
+        "categoryId": "transport"
+    },
+    {
+        "display": "Highway Toll Plaza",
+        "mode": "UPI",
+        "amountPaise": 120000,
+        "categoryId": "transport"
+    },
+    {
+        "display": "Taj Hotels",
+        "mode": "UPI",
+        "amountPaise": 120000,
+        "categoryId": "travel"
+    },
+    {
+        "display": "Treebo Hotels",
+        "mode": "UPI",
+        "amountPaise": 49900,
+        "categoryId": "travel"
+    },
+    {
+        "display": "Zostel Hostel",
+        "mode": "UPI",
+        "amountPaise": 4900,
+        "categoryId": "travel"
+    },
+    {
+        "display": "Vistara Airlines",
+        "mode": "UPI",
+        "amountPaise": 19900,
+        "categoryId": "travel"
+    },
+    {
+        "display": "Akasa Air",
+        "mode": "CARD",
+        "amountPaise": 4900,
+        "categoryId": "travel"
+    },
+    {
+        "display": "Yatra",
+        "mode": "UPI",
+        "amountPaise": 89900,
+        "categoryId": "travel"
+    },
+    {
+        "display": "Bsnl Broadband",
+        "mode": "UPI",
+        "amountPaise": 25000,
+        "categoryId": "bills"
+    },
+    {
+        "display": "Hathway Cable",
+        "mode": "UPI",
+        "amountPaise": 49900,
+        "categoryId": "bills"
+    },
+    {
+        "display": "Indraprastha Gas",
+        "mode": "UPI",
+        "amountPaise": 12000,
+        "categoryId": "bills"
+    },
+    {
+        "display": "Excitel Broadband",
+        "mode": "UPI",
+        "amountPaise": 8600,
+        "categoryId": "bills"
+    },
+    {
+        "display": "SonyLIV",
+        "mode": "UPI",
+        "amountPaise": 25000,
+        "categoryId": "entertainment"
+    },
+    {
+        "display": "Timezone Games",
+        "mode": "UPI",
+        "amountPaise": 89900,
+        "categoryId": "entertainment"
+    },
+    {
+        "display": "Gaana Music",
+        "mode": "UPI",
+        "amountPaise": 149900,
+        "categoryId": "entertainment"
+    },
+    {
+        "display": "Sharma Medical Store",
+        "mode": "UPI",
+        "amountPaise": 12000,
+        "categoryId": "health"
+    },
+    {
+        "display": "City Care Clinic",
+        "mode": "UPI",
+        "amountPaise": 8600,
+        "categoryId": "health"
+    },
+    {
+        "display": "Lal Path Labs",
+        "mode": "UPI",
+        "amountPaise": 120000,
+        "categoryId": "health"
+    },
+    {
+        "display": "Max Hospital",
+        "mode": "UPI",
+        "amountPaise": 120000,
+        "categoryId": "health"
+    },
+    {
+        "display": "Anytime Fitness Gym",
+        "mode": "UPI",
+        "amountPaise": 19900,
+        "categoryId": "health"
+    },
+    {
+        "display": "Mehta Dental Clinic",
+        "mode": "UPI",
+        "amountPaise": 34900,
+        "categoryId": "health"
+    },
+    {
+        "display": "House Rent",
+        "mode": "UPI",
+        "amountPaise": 235000,
+        "categoryId": "housing"
+    },
+    {
+        "display": "Bright Future Tuition Classes",
+        "mode": "UPI",
+        "amountPaise": 8600,
+        "categoryId": "education"
+    },
+    {
+        "display": "Delhi Public School Fees",
+        "mode": "CARD",
+        "amountPaise": 4900,
+        "categoryId": "education"
+    },
+    {
+        "display": "Hdfc Mutual Fund Sip",
+        "mode": "UPI",
+        "amountPaise": 19900,
+        "categoryId": "investments"
+    },
+    {
+        "display": "Angel One Broking",
+        "mode": "UPI",
+        "amountPaise": 149900,
+        "categoryId": "investments"
+    },
+    {
+        "display": "Kuvera Mutual Funds",
+        "mode": "UPI",
+        "amountPaise": 89900,
+        "categoryId": "investments"
+    }
+]

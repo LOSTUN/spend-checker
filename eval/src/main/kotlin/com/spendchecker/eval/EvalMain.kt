@@ -3,6 +3,8 @@ package com.spendchecker.eval
 import com.spendchecker.core.categorize.Categorizer
 import com.spendchecker.core.categorize.EmbeddingCategorizer
 import com.spendchecker.core.categorize.MerchantDictionary
+import com.spendchecker.core.categorize.VectorMath
+import com.spendchecker.core.categorize.PersonalLearner
 import com.spendchecker.core.embedding.MiniLmEmbeddingProvider
 import com.spendchecker.core.parsing.SmsPipeline
 import java.io.File
@@ -36,6 +38,7 @@ data class Dataset(val name: String, val dataFile: File, val lockFile: File) {
  * ./gradlew :eval:run --args=--relock    -> re-lock the test sets (only after ADDING labelled data)
  * ./gradlew :eval:run --args=--tune      -> grid-search model thresholds on TRAIN only
  * ./gradlew :eval:run --args=--learn-sim -> replay REAL in date order: fixes vs memory vs learned head
+ * ./gradlew :eval:run --args=--export-pretrain -> write the public pretraining examples for the app
  * ./gradlew :eval:run --args=--details   -> list TRAIN misses (test misses are never printed)
  *
  * Real SMS live in eval/data/real/ (git-ignored, see eval/data/README.md); without them only SYNTHETIC runs.
@@ -70,15 +73,24 @@ fun main(args: Array<String>) {
         return
     }
 
+    if ("--export-pretrain" in args) {
+        requireNotNull(provider) { "--export-pretrain needs the model" }
+        // Synthetic TRAIN rows only: invented data, and the locked test rows stay out of anything shipped.
+        exportPretrain(LearnSim(dictionary, provider), datasets.first { it.name == "SYNTHETIC" }.train)
+        return
+    }
     if ("--learn-sim" in args) {
         requireNotNull(provider) { "--learn-sim needs the model" }
         val real = requireNotNull(datasets.firstOrNull { it.name == "REAL" }) { "--learn-sim needs the real set" }
-        runLearnSim(LearnSim(dictionary, provider), real.train, real.test, datasets.firstOrNull { it.name == "SYNTHETIC" }?.train.orEmpty())
+        runLearnSim(LearnSim(dictionary, provider), dictionary, real.train, real.test)
         return
     }
 
     val model = provider?.let { EmbeddingCategorizer(it) }
-    val evaluator = Evaluator(SmsPipeline(), Categorizer(dictionary), model?.let { Categorizer(dictionary, it) }, model)
+    val dayOne = provider?.let { p ->
+        PersonalLearner({ VectorMath.l2Normalize(p.embed(listOf(it)).single()) }, p.dimension, PersonalLearner.publicExamples(dictionary), emptyList())
+    }
+    val evaluator = Evaluator(SmsPipeline(), Categorizer(dictionary), model?.let { Categorizer(dictionary, it) }, model, dayOne)
     evaluator.run(datasets.first().train) // warm-up so timings aren't dominated by class loading
     val dumpUnknown = args.indexOf("--dump-unknown").takeIf { it >= 0 }?.let { File(args[it + 1]) }
     val dumped = mutableListOf<String>()
