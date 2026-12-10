@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -100,11 +101,21 @@ fun DashboardScreen(onReady: () -> Unit = {}, vm: TransactionsViewModel = hiltVi
         }
     }
 
-    val days = remember(s.transactions) { s.transactions.groupBy { localDate(it.occurredAt) } }
+    // Normally grouped by day; the "needs a category" list is one group, biggest payee first.
+    val days: Map<String, List<TransactionEntity>> = remember(s.transactions, s.byImpact) {
+        if (s.byImpact) mapOf("Biggest first: one fix covers every payment to that payee" to s.transactions)
+        else s.transactions.groupBy { dayLabel(localDate(it.occurredAt)) }
+    }
+
+    // Picking a filter (a card, bar or the banner) scrolls to the payments it shows.
+    val listState = rememberLazyListState()
+    val headerIndex = 2 + listOf(s.summary.uncategorisedCount > 0, s.summary.spendingByCategory.isNotEmpty(), s.byMode.isNotEmpty()).count { it }
+    LaunchedEffect(s.filter) { if (s.filter != null) listState.animateScrollToItem(headerIndex) }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         LazyColumn(
-            Modifier.fillMaxSize().padding(padding).testTag("dashboard_list"),
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(padding).testTag("dashboard_list"),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item { Header(scan!!, s.month, s.months, vm::selectMonth) }
@@ -146,7 +157,7 @@ fun DashboardScreen(onReady: () -> Unit = {}, vm: TransactionsViewModel = hiltVi
                 item(key = "day_$day") {
                     Column(Modifier.padding(horizontal = 16.dp)) {
                         Text(
-                            dayLabel(day), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            day, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
                         )
                         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {

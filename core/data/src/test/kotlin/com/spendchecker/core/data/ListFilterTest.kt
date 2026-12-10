@@ -30,6 +30,18 @@ class ListFilterTest {
     private val all = listOf(salary, fromFriend, food, groceries, cardBill, lentMoney)
 
     @Test
+    fun `needs-a-category list puts the payee with the most money first`() {
+        fun u(key: String, paise: Long, at: Long, payee: String? = null) =
+            t(Direction.DEBIT, "uncategorised", paise).copy(merchantKey = key, payeeId = payee, occurredAt = at)
+        val small = u("tea stall", 3_000, 1)
+        val bigA = u("qr shop", 40_000, 2); val bigB = u("qr shop", 30_000, 5)   // 700 in total, two payments
+        val single = u("bike repair", 60_000, 3)
+        val nameless1 = u("upi payment", 10_000, 4, "q1@ybl")
+        val sorted = ListFilter.sortByImpact(listOf(small, bigA, single, nameless1, bigB))
+        assertThat(sorted).containsExactly(bigB, bigA, single, nameless1, small).inOrder()
+    }
+
+    @Test
     fun `money in and money out lists match the cards - no transfers, nothing excluded`() {
         assertThat(ListFilter.apply(ListFilter.MoneyIn, all, categories)).containsExactly(salary)
         assertThat(ListFilter.apply(ListFilter.MoneyOut, all, categories)).containsExactly(food, groceries)

@@ -80,6 +80,25 @@ sealed interface ListFilter {
             }
         }
 
+        /**
+         * "Needs a category", biggest win first: payments are grouped by payee (one fix covers the group), and
+         * groups go by total money, then by count. Within a group, newest first. Excluded rows go last.
+         */
+        fun sortByImpact(txns: List<TransactionEntity>): List<TransactionEntity> {
+            fun group(t: TransactionEntity) = when {
+                TransactionRepository.canApplyToShop(t.merchantKey) -> "k:" + t.merchantKey
+                t.payeeId != null -> "p:" + t.payeeId
+                else -> "id:" + t.id
+            }
+            return txns.groupBy(::group).values
+                .sortedWith(
+                    compareBy<List<TransactionEntity>> { g -> g.all { it.isExcluded } }
+                        .thenByDescending { g -> g.sumOf { it.amountPaise } }
+                        .thenByDescending { it.size },
+                )
+                .flatMap { g -> g.sortedByDescending { it.occurredAt } }
+        }
+
         /** "Spent via": Money out split by payment mode, biggest first. */
         fun spendingByMode(txns: List<TransactionEntity>, categories: List<CategoryEntity>): List<ModeSpend> {
             val out = apply(MoneyOut, txns, categories)

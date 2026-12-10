@@ -41,7 +41,11 @@ data class MonthUiState(
     val categories: Map<String, CategoryEntity> = emptyMap(),
     /** Money out in the month before, for "₹2,340 less than Nov"; null when there is nothing to compare. */
     val previousOutPaise: Long? = null,
+    /** "Needs a category": sorted biggest payee first, so the list is not grouped by day. */
+    val byImpact: Boolean = false,
 )
+
+private val UNCATEGORISED_FILTER = ListFilter.Category(DefaultCategories.UNCATEGORISED)
 
 /** A fix that the snackbar can undo. */
 data class FixDone(val message: String, val undo: FixUndo)
@@ -79,7 +83,10 @@ class TransactionsViewModel @Inject constructor(
                 summary = MonthSummary.from(totals, cats),
                 byMode = ListFilter.spendingByMode(txns, cats),
                 filter = f,
-                transactions = ListFilter.apply(f, txns, cats),
+                transactions = ListFilter.apply(f, txns, cats).let {
+                    if (f == UNCATEGORISED_FILTER) ListFilter.sortByImpact(it) else it
+                },
+                byImpact = f == UNCATEGORISED_FILTER,
                 categories = cats.associateBy { it.id },
                 previousOutPaise = MonthSummary.from(prevTotals, cats).moneyOutPaise.takeIf { it > 0 },
             )
@@ -94,7 +101,7 @@ class TransactionsViewModel @Inject constructor(
     /** Tapping the same card, bar or chip again (or null) shows everything. */
     fun setFilter(f: ListFilter?) { filter.value = if (filter.value == f) null else f }
 
-    fun showUncategorised() { filter.value = ListFilter.Category(DefaultCategories.UNCATEGORISED) }
+    fun showUncategorised() { filter.value = UNCATEGORISED_FILTER }
 
     fun canApplyToShop(txn: TransactionEntity) = TransactionRepository.canApplyToShop(txn.merchantKey)
 
