@@ -45,6 +45,7 @@ class FixCategoryTest {
                 NormalizedMerchant("upi payment", "UPI payment"),
             )!!
         }
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("tab_payments").performClick() }.isSuccess }
         compose.waitUntil(5_000) {
             runCatching { compose.onNodeWithTag("dashboard_list").performScrollToNode(hasTestTag("txn_$id")) }.isSuccess
         }

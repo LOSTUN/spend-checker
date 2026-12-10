@@ -7,10 +7,12 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.dp
 
 /*
- * One calm brand palette (deep teal, matching the app icon) instead of wallpaper colours:
- * money apps read better when green/red keep their meaning and nothing else competes with them.
+ * One accent (deep teal, matching the app icon) on neutral surfaces. Categories and payment modes
+ * are told apart by icon and label, not by colour; the only other colour is green for money in.
+ * "Tertiary" is deliberately the same teal family, so nothing orange or purple sneaks in.
  * Contrast of every text colour on its background is at least 4.5:1 in both themes.
  */
 private val Light = lightColorScheme(
@@ -18,8 +20,8 @@ private val Light = lightColorScheme(
     primaryContainer = Color(0xFFCDEBE2), onPrimaryContainer = Color(0xFF00201A),
     secondary = Color(0xFF4A635C), onSecondary = Color.White,
     secondaryContainer = Color(0xFFCCE8DF), onSecondaryContainer = Color(0xFF06201A),
-    tertiary = Color(0xFF8A5100), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFE3C4), onTertiaryContainer = Color(0xFF2C1600),
+    tertiary = Color(0xFF0F5C4D), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFCDEBE2), onTertiaryContainer = Color(0xFF00201A),
     background = Color(0xFFF6FAF8), onBackground = Color(0xFF171D1B),
     surface = Color(0xFFF6FAF8), onSurface = Color(0xFF171D1B),
     surfaceVariant = Color(0xFFDBE5E0), onSurfaceVariant = Color(0xFF3F4945),
@@ -34,8 +36,8 @@ private val Dark = darkColorScheme(
     primaryContainer = Color(0xFF005143), onPrimaryContainer = Color(0xFFA6F2DE),
     secondary = Color(0xFFB1CCC3), onSecondary = Color(0xFF1C352F),
     secondaryContainer = Color(0xFF334B44), onSecondaryContainer = Color(0xFFCCE8DF),
-    tertiary = Color(0xFFFFB95F), onTertiary = Color(0xFF4A2800),
-    tertiaryContainer = Color(0xFF5A3500), onTertiaryContainer = Color(0xFFFFDDB8),
+    tertiary = Color(0xFF8AD5C2), onTertiary = Color(0xFF00382D),
+    tertiaryContainer = Color(0xFF005143), onTertiaryContainer = Color(0xFFA6F2DE),
     background = Color(0xFF0E1513), onBackground = Color(0xFFDEE4E1),
     surface = Color(0xFF0E1513), onSurface = Color(0xFFDEE4E1),
     surfaceVariant = Color(0xFF3F4945), onSurfaceVariant = Color(0xFFBFC9C4),
@@ -51,12 +53,25 @@ fun SpendTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
 }
 
-/** Category colours are picked for light backgrounds; in dark mode lift them so navy/indigo icons stay visible. */
-@Composable
-fun categoryTint(c: Color): Color = if (isSystemInDarkTheme()) lerp(c, Color.White, 0.4f) else c
-
-/** Money colours: green in, red out, tuned per theme so they stay readable. */
+/** Money in is the one place green appears; money out uses the normal text colour. */
 object MoneyColors {
     val moneyIn: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF7FD99A) else Color(0xFF1B7F3B)
-    val moneyOut: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFFFFB4AB) else Color(0xFFB3261E)
+}
+
+/** Shared spacing so every tab lines up: 8 between related things, 16 for screen edges, 24 between sections. */
+object Spacing {
+    val small = 8.dp
+    val medium = 16.dp
+    val large = 24.dp
+}
+
+/**
+ * Tonal steps of the accent for parts of one whole (the "Spent via" bar): same hue, falling strength,
+ * so the split reads without adding colours.
+ */
+@Composable
+fun accentStep(i: Int): Color {
+    val c = MaterialTheme.colorScheme
+    val steps = floatArrayOf(1f, 0.7f, 0.45f, 0.28f)
+    return lerp(c.surfaceContainerHigh, c.primary, steps[i.coerceAtMost(steps.size - 1)])
 }

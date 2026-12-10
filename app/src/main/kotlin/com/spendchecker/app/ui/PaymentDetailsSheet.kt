@@ -85,7 +85,7 @@ fun PaymentDetailsSheet(
                         selected = c.id == chosen,
                         onClick = { chosen = c.id },
                         label = { Text(c.name) },
-                        leadingIcon = { Icon(categoryIcon(c.icon), null, Modifier.size(FilterChipDefaults.IconSize), tint = categoryTint(parseColor(c.colorHex))) },
+                        leadingIcon = { Icon(categoryIcon(c.icon), null, Modifier.size(FilterChipDefaults.IconSize)) },
                         modifier = Modifier.testTag("cat_${c.id}"),
                     )
                 }

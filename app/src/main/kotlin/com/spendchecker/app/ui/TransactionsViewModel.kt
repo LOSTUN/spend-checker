@@ -45,7 +45,7 @@ data class MonthUiState(
     val byImpact: Boolean = false,
 )
 
-private val UNCATEGORISED_FILTER = ListFilter.Category(DefaultCategories.UNCATEGORISED)
+internal val UNCATEGORISED_FILTER = ListFilter.Category(DefaultCategories.UNCATEGORISED)
 
 /** A fix that the snackbar can undo. */
 data class FixDone(val message: String, val undo: FixUndo)
@@ -98,8 +98,8 @@ class TransactionsViewModel @Inject constructor(
 
     fun selectMonth(month: String) { selectedMonth.value = month; filter.value = null }
 
-    /** Tapping the same card, bar or chip again (or null) shows everything. */
-    fun setFilter(f: ListFilter?) { filter.value = if (filter.value == f) null else f }
+    /** Shows exactly [f] (null = everything). Home always opens Payments on the view that was tapped. */
+    fun showFilter(f: ListFilter?) { filter.value = f }
 
     fun showUncategorised() { filter.value = UNCATEGORISED_FILTER }
 
