@@ -13,6 +13,8 @@ eval/data/raw/
 
 # downloaded model files (scripts/fetch_model.sh)
 models/minilm/
+models/bge-small/
+models/embed/
 # real (masked) SMS used for the eval: stays on this laptop only
 eval/data/real/
 models/llm/

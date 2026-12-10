@@ -120,8 +120,9 @@ class TransactionRepository(
     /**
      * Category anchor vectors for [provider], from the DB when present for this anchor version,
      * otherwise computed once and stored. Each category's phrases are stored back-to-back in one BLOB.
-     * When the version changes, old model-cache rows are deleted and categorised rows that ended up with
-     * nothing are re-queued, so the new model gets a try.
+     * When the version changes (new model or phrases), old model-cache rows are deleted and every guess
+     * (model, learned, none) is re-queued, so the new model re-decides them. User fixes and dictionary
+     * answers are untouched.
      */
     suspend fun loadOrComputeAnchors(provider: EmbeddingProvider): Map<String, List<FloatArray>> {
         val version = EmbeddingCategorizer.anchorVersion(provider.modelVersion)
@@ -135,7 +136,7 @@ class TransactionRepository(
             db.anchorDao().deleteAll()
             db.anchorDao().upsertAll(anchors.map { (id, vs) -> CategoryAnchorEntity(id, version, VectorCodec.encode(vs.flatMap { it.toList() }.toFloatArray())) })
             db.modelCacheDao().deleteOtherVersions(provider.modelVersion)
-            txns.requeueUncategorised()
+            txns.requeueGuesses()
         }
         return anchors
     }

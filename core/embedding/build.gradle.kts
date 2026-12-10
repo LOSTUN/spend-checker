@@ -26,8 +26,8 @@ sourceSets["test"].resources.srcDir("golden")
 
 tasks.test {
     useJUnitPlatform()
-    systemProperty("minilm.dir", rootProject.file("models/minilm").absolutePath)
-    systemProperty("golden.file", file("golden/minilm_golden.tsv").absolutePath)
+    systemProperty("models.dir", rootProject.file("models").absolutePath)
+    systemProperty("golden.file", file("golden/model_golden.tsv").absolutePath)
     systemProperty("update.golden", System.getProperty("update.golden") ?: "false")
-    inputs.dir(rootProject.file("models/minilm")).optional()
+    inputs.dir(rootProject.file("models/bge-small")).optional()
 }

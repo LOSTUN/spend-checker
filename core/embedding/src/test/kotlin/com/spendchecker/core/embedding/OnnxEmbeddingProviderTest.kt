@@ -13,11 +13,11 @@ import org.junit.jupiter.params.provider.CsvSource
 import java.io.File
 import kotlin.math.sqrt
 
-/** Runs the REAL model. Needs scripts/fetch_model.sh to have been run. */
+/** Runs the REAL shipped model (bge-small). Needs scripts/fetch_model.sh to have been run. */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class MiniLmEmbeddingProviderTest {
+class OnnxEmbeddingProviderTest {
 
-    private val provider = MiniLmEmbeddingProvider.fromDirectory(File(System.getProperty("minilm.dir")))
+    private val provider = OnnxEmbeddingProvider.fromDirectory(EmbeddingModel.SHIPPED, File(System.getProperty("models.dir")))
     private val categorizer = EmbeddingCategorizer(provider, minScore = 0f, minMargin = 0f)
 
     @AfterAll fun close() = provider.close()
@@ -94,7 +94,7 @@ class MiniLmEmbeddingProviderTest {
         val start = System.nanoTime()
         repeat(100) { provider.embed(listOf("Merchant $it Store")) }
         val msPer = (System.nanoTime() - start) / 1e6 / 100
-        println("MiniLM JVM latency: %.2f ms per merchant".format(msPer))
+        println("${provider.modelVersion} JVM latency: %.2f ms per merchant".format(msPer))
         assertThat(msPer).isLessThan(50.0)
     }
 }

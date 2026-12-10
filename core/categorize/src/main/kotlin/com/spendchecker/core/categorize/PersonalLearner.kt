@@ -98,7 +98,8 @@ class PersonalLearner(
     private val gate: Float = DEFAULT_GATE,
 ) {
     private val memory = fixes.map { embed(it.display) to it.categoryId }
-    private val head = LearnedHead(dimension).apply { train((publicExamples + fixes).map { embed(it.display) to it }) }
+    /** Only built when it can answer (gate <= 1); some models ship memory only. */
+    private val head = if (gate > 1f) null else LearnedHead(dimension).apply { train((publicExamples + fixes).map { embed(it.display) to it }) }
 
     fun suggest(display: String, context: LearnContext): CategoryResult? {
         val v = embed(display)
@@ -106,7 +107,7 @@ class PersonalLearner(
             val sim = VectorMath.cosine(v, mv)
             if (sim >= tau) return CategoryResult(cat, CategorySource.LEARNED, sim)
         }
-        val (cat, p) = head.predict(v, context)
+        val (cat, p) = head?.predict(v, context) ?: return null
         return if (p >= gate) CategoryResult(cat, CategorySource.LEARNED, p) else null
     }
 

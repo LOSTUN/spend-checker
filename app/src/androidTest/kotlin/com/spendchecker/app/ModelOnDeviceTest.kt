@@ -7,6 +7,7 @@ import com.google.common.truth.Truth.assertThat
 import com.spendchecker.app.ml.ModelHolder
 import com.spendchecker.core.categorize.EmbeddingCategorizer
 import com.spendchecker.core.categorize.VectorMath
+import com.spendchecker.core.embedding.EmbeddingModel
 import com.spendchecker.core.embedding.GoldenVectors
 import org.junit.AfterClass
 import org.junit.Test
@@ -27,7 +28,7 @@ class ModelOnDeviceTest {
     @Test
     fun vectorsMatchLaptopGoldenFile() {
         val testAssets = InstrumentationRegistry.getInstrumentation().context.assets
-        val golden = GoldenVectors.parse(testAssets.open("minilm_golden.tsv").bufferedReader().readText())
+        val golden = GoldenVectors.parse(testAssets.open("model_golden.tsv").bufferedReader().readText())
         GoldenVectors.TEXTS.forEach { text ->
             val cos = VectorMath.cosine(golden.getValue(text), provider.embed(listOf(text)).single())
             Log.i("ModelOnDeviceTest", "golden cosine '$text' = $cos")
@@ -37,7 +38,7 @@ class ModelOnDeviceTest {
 
     @Test
     fun unknownMerchantIsCategorisedOnDevice() {
-        val model = EmbeddingCategorizer(provider)
+        val model = EmbeddingModel.SHIPPED.categorizer(provider)
         assertThat(model.match("Sharma Medical Store")?.categoryId).isEqualTo("health")
         assertThat(model.match("Punjabi Dhaba")?.categoryId).isEqualTo("food")
     }
@@ -48,7 +49,7 @@ class ModelOnDeviceTest {
         val start = System.nanoTime()
         repeat(100) { provider.embed(listOf("Merchant $it Store")) }
         val msPer = (System.nanoTime() - start) / 1e6 / 100
-        Log.i("ModelOnDeviceTest", "MiniLM on-device latency: %.2f ms per merchant".format(msPer))
+        Log.i("ModelOnDeviceTest", "Embedding model on-device latency: %.2f ms per merchant".format(msPer))
         assertThat(msPer).isLessThan(100.0)
     }
 }

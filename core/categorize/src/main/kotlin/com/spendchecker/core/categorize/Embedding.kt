@@ -57,7 +57,7 @@ class EmbeddingCategorizer(
     }
 
     companion object {
-        // Tuned on the eval TRAIN split with `./gradlew :eval:run --args=--tune`.
+        // Defaults for tests and fakes. Real models use their own tuned values (EmbeddingModel in core:embedding).
         const val DEFAULT_MIN_SCORE = 0.40f
         const val DEFAULT_MIN_MARGIN = 0.02f
 

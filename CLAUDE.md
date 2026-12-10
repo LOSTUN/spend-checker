@@ -22,10 +22,12 @@ Full product spec (PRD): docs/PRD.md — read it before starting any new feature
 - Kotlin, Jetpack Compose, Material 3
 - Room + SQLCipher for local encrypted storage
 - WorkManager for background categorisation; BroadcastReceiver for new SMS
-- ONNX Runtime (Java API, `onnxruntime-android`) for on-device inference — runs the official
-  all-MiniLM-L6-v2 int8 ONNX file (no official LiteRT build exists). Fetch it with `scripts/fetch_model.sh`.
-- Categorisation model: small embedding model + nearest-category match (decided): MiniLM, one anchor
-  vector per category phrase, thresholds tuned on the eval train split.
+- ONNX Runtime (Java API, `onnxruntime-android`) for on-device inference — runs bge-small-en-v1.5 int8
+  ONNX (MIT, 34 MB; won the 2026-12-10 bake-off, `docs/MODEL_BAKEOFF.md`). MiniLM is kept for eval
+  comparisons only (`--model minilm`). Fetch both with `scripts/fetch_model.sh`.
+- Categorisation model: small embedding model + nearest-category match (decided): one anchor vector per
+  category phrase, thresholds per model (`EmbeddingModel`) tuned on the eval train split. Plus learning
+  from user fixes (`PersonalLearner`: similar-shop memory; the learned head is off for bge-small).
   Chat model fallback: trialled 2026-12-09 (Qwen2.5 0.5B/1.5B, `eval/tools/llm_trial.py`), still under 70%
   on unknown merchants and +490 MB APK, so NOT shipped (user decision). Revisit only if beta feedback asks.
 - Dependency injection: Hilt. Async: coroutines + Flow.
@@ -47,7 +49,7 @@ dependencies so they run as fast JVM unit tests.
 app/                 Compose UI, DI, Android glue (receiver, WorkManager)
 core/parsing/        SmsFilter, SmsParser, MerchantNormalizer (pure Kotlin)
 core/categorize/     Categorizer, merchant dictionary, embedding matcher, tokenizer
-core/embedding/      MiniLM ONNX provider (pure Kotlin; same code on laptop + phone)
+core/embedding/      ONNX embedding provider, bge-small + MiniLM specs (pure Kotlin; same code on laptop + phone)
 core/data/           Room entities, DAO, repository
 eval/                Labelled SMS set + eval runner (JVM)
 docs/PRD.md          Product spec

@@ -1,4 +1,4 @@
-# Spend Checker: tester guide (v0.3.0)
+# Spend Checker: tester guide (v0.3.1)
 
 Thanks for trying Spend Checker. It reads your bank, card and UPI SMS **on your phone** and shows where
 your money went this month. It has **no internet permission**, so it cannot send anything anywhere.
@@ -6,7 +6,7 @@ your money went this month. It has **no internet permission**, so it cannot send
 ## What you need
 
 - An Android phone on **Android 12 or newer**.
-- The file `app-arm64-v8a-release.apk` (about 40 MB). Almost every phone from the last 6 years is arm64.
+- The file `app-arm64-v8a-release.apk` (about 52 MB). Almost every phone from the last 6 years is arm64.
 
 ## Install (about 2 minutes)
 
@@ -61,4 +61,6 @@ The app can't send anything, so please tell us directly (WhatsApp, a call, or in
 4. What would make you open it every week?
 
 To update: install the new APK over the old one. Your data, fixes and settings stay. After updating from
-0.2.0 the app re-reads your SMS once to add the payment method and payee to old payments.
+0.2.0 the app re-reads your SMS once to add the payment method and payee to old payments. 0.3.1 has a
+better model for shop names: payments it had guessed get a fresh guess after the update (your own fixes
+never change), so a few categories and totals may shift.

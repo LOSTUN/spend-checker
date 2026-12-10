@@ -32,11 +32,11 @@ import java.io.File
  *
  * tau and the head gate are chosen on TRAIN; the locked test split is replayed once.
  */
-class LearnSim(private val dictionary: MerchantDictionary, private val provider: EmbeddingProvider) {
+class LearnSim(private val dictionary: MerchantDictionary, private val provider: EmbeddingProvider, model: EmbeddingCategorizer) {
 
     data class SimRow(val id: String, val key: String, val display: String, val dir: Direction, val ex: LearnExample, val at: Long, val order: Int)
 
-    private val categorizer = Categorizer(dictionary, EmbeddingCategorizer(provider))
+    private val categorizer = Categorizer(dictionary, model)
     private val vectors = HashMap<String, FloatArray>()
     private val embed: (String) -> FloatArray = { t -> vectors.getOrPut(t) { VectorMath.l2Normalize(provider.embed(listOf(t)).single()) } }
 
@@ -109,7 +109,7 @@ fun exportPretrain(sim: LearnSim, synthetic: List<LabelledSms>) {
     println("Wrote ${examples.size} synthetic pretraining examples to $out")
 }
 
-fun runLearnSim(sim: LearnSim, dictionary: MerchantDictionary, train: List<LabelledSms>, test: List<LabelledSms>) {
+fun runLearnSim(sim: LearnSim, dictionary: MerchantDictionary, train: List<LabelledSms>, test: List<LabelledSms>, tau: Float, gate: Float) {
     val tr = sim.rows(train); val te = sim.rows(test)
     val pub = PersonalLearner.publicExamples(dictionary)
     println("Learning-layer simulation: payments replayed in date order; a wrong guess is fixed once by the user.")
@@ -117,21 +117,21 @@ fun runLearnSim(sim: LearnSim, dictionary: MerchantDictionary, train: List<Label
 
     val taus = (6..18).map { it * 0.05f }
     val bestTau = taus.maxBy { sim.replay(tr, LearnSim.Setup(it, null)).all.hit }
-    val gates = listOf(0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f)
+    val gates = listOf(0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 0.95f, 0.99f)
     val bestGate = gates.maxBy { sim.replay(tr, LearnSim.Setup(bestTau, it, pub)).all.hit }
-    println("Chosen on TRAIN: memory tau = %.2f, head gate = %.1f (app defaults: %.2f, %.1f)\n"
-        .format(bestTau, bestGate, PersonalLearner.DEFAULT_TAU, PersonalLearner.DEFAULT_GATE))
+    println("Chosen on TRAIN: memory tau = %.2f, head gate = %.2f (this model's app settings: %.2f, %.2f)\n"
+        .format(bestTau, bestGate, tau, gate))
 
     val setups = listOf(
         "today (exact-payee fixes)" to LearnSim.Setup(null, null),
-        "+ memory of similar shops" to LearnSim.Setup(PersonalLearner.DEFAULT_TAU, null),
-        "+ memory + head" to LearnSim.Setup(PersonalLearner.DEFAULT_TAU, PersonalLearner.DEFAULT_GATE),
-        "+ memory + head, public pre" to LearnSim.Setup(PersonalLearner.DEFAULT_TAU, PersonalLearner.DEFAULT_GATE, pub),
+        "+ memory of similar shops" to LearnSim.Setup(tau, null),
+        "+ memory + head" to LearnSim.Setup(tau, gate),
+        "+ memory + head, public pre" to LearnSim.Setup(tau, gate, pub),
     )
     println("%-30s | %-18s %-18s %5s | %-18s %-18s %5s".format("", "TRAIN all", "unknown shops", "fixes", "TEST all", "unknown shops", "fixes"))
     for ((name, s) in setups) {
         val t = sim.replay(tr, s); val r = sim.replay(te, s)
         println("%-30s | %-18s %-18s %5d | %-18s %-18s %5d".format(name, t.all, t.unknown, t.fixes, r.all, r.unknown, r.fixes))
     }
-    println("\n'all' = every categorised payment, predicted before its fix. Rows use the app defaults above.")
+    println("\n'all' = every categorised payment, predicted before its fix. Rows use this model's app settings above.")
 }

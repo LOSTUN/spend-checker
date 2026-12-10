@@ -22,8 +22,8 @@ android {
         applicationId = "com.spendchecker"
         minSdk = 31
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // One APK per CPU type (ONNX Runtime is 26–45 MB per ABI): testers install only the arm64 one.
@@ -121,8 +121,9 @@ dependencies {
     androidTestImplementation(libs.truth)
 }
 
-// ---- MiniLM model files -> APK assets/minilm/ (downloaded by scripts/fetch_model.sh, not in git) ----
-abstract class CopyMiniLmAssets : DefaultTask() {
+// ---- Embedding model files (bge-small) -> APK assets/model/ (downloaded by scripts/fetch_model.sh, not in git) ----
+// Must match EmbeddingModel.SHIPPED in core/embedding.
+abstract class CopyModelAssets : DefaultTask() {
     @get:InputDirectory abstract val modelDir: DirectoryProperty
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
@@ -131,16 +132,16 @@ abstract class CopyMiniLmAssets : DefaultTask() {
         val src = modelDir.get().asFile
         val files = listOf("model.onnx", "vocab.txt").map { File(src, it) }
         files.filterNot { it.exists() }.takeIf { it.isNotEmpty() }?.let {
-            throw GradleException("MiniLM files missing: ${it.map { f -> f.name }}. Run scripts/fetch_model.sh first.")
+            throw GradleException("Model files missing in ${src.name}: ${it.map { f -> f.name }}. Run scripts/fetch_model.sh first.")
         }
-        val dest = File(outputDir.get().asFile, "minilm").apply { deleteRecursively(); mkdirs() }
+        val dest = File(outputDir.get().asFile, "model").apply { deleteRecursively(); mkdirs() }
         files.forEach { it.copyTo(File(dest, it.name), overwrite = true) }
     }
 }
 
-val copyMiniLmAssets = tasks.register<CopyMiniLmAssets>("copyMiniLmAssets") {
-    modelDir.set(rootProject.layout.projectDirectory.dir("models/minilm"))
-    outputDir.set(layout.buildDirectory.dir("generated/minilm-assets"))
+val copyModelAssets = tasks.register<CopyModelAssets>("copyModelAssets") {
+    modelDir.set(rootProject.layout.projectDirectory.dir("models/bge-small"))
+    outputDir.set(layout.buildDirectory.dir("generated/model-assets"))
 }
 
 // ---- Hard rule: the app must never be able to reach the network. ----
@@ -159,7 +160,7 @@ abstract class VerifyNoInternetPermission : DefaultTask() {
 
 androidComponents {
     onVariants { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(copyMiniLmAssets, CopyMiniLmAssets::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(copyModelAssets, CopyModelAssets::outputDir)
         val name = variant.name.replaceFirstChar { it.uppercase() }
         val verify = tasks.register<VerifyNoInternetPermission>("verifyNoInternetPermission$name") {
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))

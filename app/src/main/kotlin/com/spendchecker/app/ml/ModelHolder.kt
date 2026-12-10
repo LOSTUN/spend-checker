@@ -9,7 +9,8 @@ import com.spendchecker.core.categorize.MerchantDictionary
 import com.spendchecker.core.categorize.PersonalLearner
 import com.spendchecker.core.categorize.VectorMath
 import com.spendchecker.core.data.TransactionRepository
-import com.spendchecker.core.embedding.MiniLmEmbeddingProvider
+import com.spendchecker.core.embedding.EmbeddingModel
+import com.spendchecker.core.embedding.OnnxEmbeddingProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -19,7 +20,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Loads MiniLM lazily, the first time the background categoriser needs it (never at app start).
+ * Loads the embedding model (bge-small) lazily, the first time the background categoriser needs it (never at app start).
  * If the model can't load on some device, categorisation carries on with dictionary + rules.
  */
 @Singleton
@@ -48,7 +49,7 @@ class ModelHolder @Inject constructor(
             val start = System.nanoTime()
             val provider = loadProvider(context)
             val anchors = repository.loadOrComputeAnchors(provider)
-            val model = EmbeddingCategorizer(provider, precomputedAnchors = anchors)
+            val model = EmbeddingModel.SHIPPED.categorizer(provider, anchors)
             SafeLog.d("model ready in ${(System.nanoTime() - start) / 1_000_000} ms")
             // Shop-name vectors, kept for the process lifetime: public examples and fixed shops are re-used
             // every time the learner is rebuilt. Bounded so a long-running process can't grow it forever.
@@ -73,17 +74,18 @@ class ModelHolder @Inject constructor(
         val l = get()
         val embed = l.embed ?: return null
         return withContext(Dispatchers.Default) {
-            runCatching { PersonalLearner(embed, l.dimension, publicExamples, fixes) }
+            val m = EmbeddingModel.SHIPPED
+            runCatching { PersonalLearner(embed, l.dimension, publicExamples, fixes, tau = m.learnTau, gate = m.learnGate) }
                 .onFailure { SafeLog.d("learner unavailable (${it.javaClass.simpleName})") }
                 .getOrNull()
         }
     }
 
     companion object {
-        fun loadProvider(context: Context): MiniLmEmbeddingProvider {
-            val model = context.assets.open("minilm/${MiniLmEmbeddingProvider.MODEL_FILE}").use { it.readBytes() }
-            val vocab = context.assets.open("minilm/${MiniLmEmbeddingProvider.VOCAB_FILE}").bufferedReader().use { it.readLines() }
-            return MiniLmEmbeddingProvider(model, vocab)
+        fun loadProvider(context: Context): OnnxEmbeddingProvider {
+            val model = context.assets.open("model/${OnnxEmbeddingProvider.MODEL_FILE}").use { it.readBytes() }
+            val vocab = context.assets.open("model/${OnnxEmbeddingProvider.VOCAB_FILE}").bufferedReader().use { it.readLines() }
+            return OnnxEmbeddingProvider(EmbeddingModel.SHIPPED, model, vocab)
         }
     }
 }

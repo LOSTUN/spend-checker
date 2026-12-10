@@ -5,7 +5,8 @@ import com.spendchecker.core.categorize.EmbeddingCategorizer
 import com.spendchecker.core.categorize.MerchantDictionary
 import com.spendchecker.core.categorize.VectorMath
 import com.spendchecker.core.categorize.PersonalLearner
-import com.spendchecker.core.embedding.MiniLmEmbeddingProvider
+import com.spendchecker.core.embedding.EmbeddingModel
+import com.spendchecker.core.embedding.OnnxEmbeddingProvider
 import com.spendchecker.core.parsing.SmsPipeline
 import java.io.File
 import kotlin.system.exitProcess
@@ -51,8 +52,12 @@ fun main(args: Array<String>) {
     if (!datasets.all { it.load(relock = "--relock" in args) }) exitProcess(1)
 
     val dictionary = MerchantDictionary.loadDefault()
-    val modelDir = File("models/minilm")
-    val provider = if (File(modelDir, MiniLmEmbeddingProvider.MODEL_FILE).exists()) MiniLmEmbeddingProvider.fromDirectory(modelDir) else null
+    // --model minilm runs the previous model, for before/after comparisons; default = the one the app ships.
+    val which = args.indexOf("--model").takeIf { it >= 0 }?.let { EmbeddingModel.valueOf(args[it + 1].uppercase().replace('-', '_')) }
+        ?: EmbeddingModel.SHIPPED
+    val modelDir = File("models/${which.dir}")
+    val provider = if (File(modelDir, OnnxEmbeddingProvider.MODEL_FILE).exists()) OnnxEmbeddingProvider.fromDirectory(which, File("models")) else null
+    println("Embedding model: ${which.version}\n")
     if (provider == null) println("(model not found — run scripts/fetch_model.sh; model columns will be n/a)\n")
 
     if ("--tune" in args) {
@@ -76,19 +81,22 @@ fun main(args: Array<String>) {
     if ("--export-pretrain" in args) {
         requireNotNull(provider) { "--export-pretrain needs the model" }
         // Synthetic TRAIN rows only: invented data, and the locked test rows stay out of anything shipped.
-        exportPretrain(LearnSim(dictionary, provider), datasets.first { it.name == "SYNTHETIC" }.train)
+        exportPretrain(LearnSim(dictionary, provider, which.categorizer(provider)), datasets.first { it.name == "SYNTHETIC" }.train)
         return
     }
     if ("--learn-sim" in args) {
         requireNotNull(provider) { "--learn-sim needs the model" }
         val real = requireNotNull(datasets.firstOrNull { it.name == "REAL" }) { "--learn-sim needs the real set" }
-        runLearnSim(LearnSim(dictionary, provider), dictionary, real.train, real.test)
+        runLearnSim(LearnSim(dictionary, provider, which.categorizer(provider)), dictionary, real.train, real.test, which.learnTau, which.learnGate)
         return
     }
 
-    val model = provider?.let { EmbeddingCategorizer(it) }
+    val model = provider?.let { which.categorizer(it) }
     val dayOne = provider?.let { p ->
-        PersonalLearner({ VectorMath.l2Normalize(p.embed(listOf(it)).single()) }, p.dimension, PersonalLearner.publicExamples(dictionary), emptyList())
+        PersonalLearner(
+            { VectorMath.l2Normalize(p.embed(listOf(it)).single()) }, p.dimension, PersonalLearner.publicExamples(dictionary), emptyList(),
+            tau = which.learnTau, gate = which.learnGate,
+        )
     }
     val evaluator = Evaluator(SmsPipeline(), Categorizer(dictionary), model?.let { Categorizer(dictionary, it) }, model, dayOne)
     evaluator.run(datasets.first().train) // warm-up so timings aren't dominated by class loading

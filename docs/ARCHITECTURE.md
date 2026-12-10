@@ -26,14 +26,14 @@ Private, offline Android expense tracker. Everything below runs on the phone; th
    credit) gets their own key `p2p:<hash>`, shown as "UPI transfer": Transfers by default, but if one
    "person" is really a shop (a milk or breakfast vendor with a personal UPI id), fixing them once
    re-labels only that payee. Their id is stored only as a hash.
-   The model (MiniLM, 23 MB) loads lazily in the worker, not at app start. It turns the shop name into
-   384 numbers and finds the closest category *phrase* ("pathology lab", "dhaba", ...). If the best score
-   is under 0.40, or less than 0.02 ahead of the runner-up, the transaction stays Uncategorised rather
-   than guessing.
+   The model (bge-small-en-v1.5, 34 MB; MiniLM until 0.3.0) loads lazily in the worker, not at app start.
+   It turns the shop name into 384 numbers and finds the closest category *phrase* ("pathology lab",
+   "dhaba", ...). Each model has its own thresholds (`EmbeddingModel`); for bge-small a best score under
+   0.50 stays Uncategorised. When the model changes, every guessed row is re-decided by the new one.
    **Learning from fixes** (`PersonalLearner`, source LEARNED): (a) a shop whose name is close
-   (cosine ≥ 0.40) to a shop you fixed takes that category, so fixing "Gupta Kirana" also covers "Sharma
+   (cosine ≥ 0.65 with bge-small; 0.40 with MiniLM) to a shop you fixed takes that category, so fixing "Gupta Kirana" also covers "Sharma
    Kirana"; (b) otherwise a small logistic layer (`LearnedHead`, ~25 KB: name embedding + payment mode +
-   UPI handle + amount band) answers if it is ≥ 0.4 sure. It is pretrained on **public data only**
+   UPI handle + amount band) answers if it is ≥ 0.4 sure. **Off with bge-small** (see Round 4). It is pretrained on **public data only**
    (dictionary brands + invented examples in `learn_pretrain.json`) and rebuilt on the phone from your
    fixes after every fix or undo (well under a second); every guessed row is then re-checked. Your own
    fixes are never changed by it.
@@ -122,7 +122,7 @@ non-exportable Android Keystore key. Only the wrapped bytes are stored, in app-p
 | Storage | Room 2.8.5 + `net.zetetic:sqlcipher-android` 4.21.0 + Android Keystore |
 | Background | WorkManager 2.12 + Hilt-Work; BroadcastReceiver for `SMS_RECEIVED` |
 | DI / async | Hilt 2.61, Coroutines + Flow |
-| On-device ML | **ONNX Runtime 1.32** running the official **all-MiniLM-L6-v2 int8 ONNX** (23 MB, 384-dim, Apache-2.0, pinned revision `1110a24`, SHA-256 checked by `scripts/fetch_model.sh`) + our Kotlin WordPiece tokenizer. Unknown-merchant accuracy: 93% on synthetic names, but 36–47% on real local shop names, which is under the 70% rule, so a chat-model fallback is now worth evaluating |
+| On-device ML | **ONNX Runtime 1.32** running **bge-small-en-v1.5 int8 ONNX** (34 MB, 384-dim, CLS pooling, MIT, Xenova export pinned at `ea104da`) + our Kotlin WordPiece tokenizer (same vocab as MiniLM). Previous model all-MiniLM-L6-v2 int8 (23 MB, Apache-2.0, `1110a24`) kept for eval. Both SHA-256 checked by `scripts/fetch_model.sh` |
 | Eval model runner | The same ONNX file and Kotlin code on the laptop JVM, so the eval numbers are the phone's numbers (checked by golden-vector device test: cosine 1.0) |
 | Tests | JUnit 5 + Truth (JVM), Robolectric + in-memory Room, Turbine, AndroidX Test, Compose UI test, Espresso 3.7 (required on Android 17) |
 | Charts *(Weekend 4)* | Compose Canvas, no chart library |
@@ -202,7 +202,7 @@ Train split: unknown shops 39.1% → 54.0% (MiniLM) → 64.5% (with chat model);
 
 - **Bake-off** (`docs/MODEL_BAKEOFF.md`, `eval/tools/model_bakeoff.py`): no chat model fits a 120 MB
   APK (smallest +253 MB; best, Llama-3.2-1B + MiniLM, 75.6% end-to-end for +808 MB). Best within budget:
-  **bge-small-en-v1.5**, unknown shops 50.0% vs 32.5% for +11 MB (not swapped in yet).
+  **bge-small-en-v1.5**, unknown shops 50.0% vs 32.5% for +11 MB (swapped in: Round 4).
 - **Learning simulation** (`./gradlew :eval:run --args=--learn-sim`): REAL payments replayed in date order,
   each predicted before a simulated user fixes it. Uses the app's own `Categorizer` + `PersonalLearner`.
   Settings chosen on train (tau 0.40, gate 0.4); the locked test replayed once.
@@ -218,6 +218,25 @@ Train split: unknown shops 39.1% → 54.0% (MiniLM) → 64.5% (with chat model);
   \* 2-fold. Before any fix the learner is about neutral (REAL e2e test 62.8% → 65.1%, train 76.3% →
   75.6%); its gain comes from fixes. Pretraining on personal labels was better but would ship weights
   derived from one person's SMS to testers, so 0.3.0 uses public data only (your decision, 2026-12-10).
+
+### Round 4: bge-small-en-v1.5 replaces MiniLM (2026-12-10)
+
+Same Kotlin code, one ONNX provider with a per-model spec (`EmbeddingModel`). Thresholds re-chosen on
+train: categoriser min score 0.50, no margin (any margin cost train accuracy); learner memory 0.65. The
+learned head added nothing over memory in the train replay (84.6% both) and lowered day-one train
+accuracy (REAL 78.3% → 76.3%, SYNTHETIC 98.7% → 94.9%), so bge-small ships with memory only.
+
+| | MiniLM (0.3.0) | bge-small |
+|---|---|---|
+| REAL train end-to-end, before any fix | 75.6% | **78.3%** |
+| REAL test end-to-end, before any fix | 65.1% | **70.9%** |
+| REAL test unknown shops (model) | 32.5% | **50.0%** |
+| SYNTHETIC test end-to-end | 91.3% | **100.0%** |
+| Replay with fixes: train / test | 83.9% / 73.3% | **84.6%** / 73.3% |
+| Test fixes needed in the replay | 23 | 23 |
+| Laptop time per shop | 0.4 ms | 0.75 ms |
+
+The gain is on day one, before the user fixes anything; once fixes come in the two end level on test.
 
 ## Weekend 3 results (synthetic data)
 
@@ -240,11 +259,12 @@ The provider therefore embeds one text per run, which makes results independent 
 ## Commands
 
 ```bash
-./scripts/fetch_model.sh                         # once per machine: model + vocab, checksum-verified
+./scripts/fetch_model.sh                         # once per machine: bge-small (shipped) + MiniLM (eval), checksum-verified
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 ./gradlew test lint verifyNoInternetPermission   # all JVM/Robolectric tests, lint, no-network check
 ./gradlew :eval:run                              # REAL (if eval/data/real/ exists) + SYNTHETIC metrics (--tune, --details: train only)
 ./gradlew :eval:run --args=--learn-sim           # replay REAL in date order: fixes vs memory vs learned layer
+./gradlew :eval:run --args="--model minilm"      # any eval mode with the previous model, for comparisons
 ./gradlew :eval:run --args=--export-pretrain     # rewrite learn_pretrain.json from the synthetic TRAIN split
 python3 -I eval/tools/import_sms_export.py <export.txt>   # mask a phone SMS export into eval/data/real/ (see eval/data/README.md)
 ./gradlew connectedDebugAndroidTest              # device tests (encryption, UI) — emulator running
@@ -278,4 +298,6 @@ To test on the emulator, send synthetic bank SMS with
 - [x] **0.3.0:** tappable totals, payment details with full payee id, "Spent via" by payment mode, DB v2
   migration (data kept on update), loading screen + "Updated" line, redesign with dark mode, model
   bake-off, learning from fixes (public pretraining), needs-a-category sorted by impact
+- [x] **0.3.1:** bge-small-en-v1.5 replaces MiniLM (REAL test end-to-end 65.1% → 70.9% before any fix);
+  guesses re-decided on update, fixes kept; release arm64 APK 51.7 MB
 - [ ] **W5–6:** beta with ~10 testers
