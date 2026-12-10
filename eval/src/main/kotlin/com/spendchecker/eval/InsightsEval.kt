@@ -83,10 +83,18 @@ object InsightsEval {
     private fun report(label: String, months: List<MonthFacts>, writer: InsightWriter, print: Boolean) {
         if (months.isEmpty()) { println("== AI summary — $label: no month with a month before it\n"); return }
         var usable = 0; var kept = 0; var dropped = 0; var millis = 0L; var tokens = 0; var promptTokens = 0
+        var tipsShown = 0; var tipsSpecific = 0
         months.forEachIndexed { i, f ->
             val o = writer.write(f)
             millis += o.generation.millis; tokens += o.generation.newTokens; promptTokens += o.generation.promptTokens
-            o.insight?.let { usable++; kept += it.keptSentences; dropped += it.droppedSentences }
+            o.insight?.let { w ->
+                usable++; kept += w.keptSentences; dropped += w.droppedSentences
+                // "Specific" = names a category or shop from this month's facts, not just "set a budget".
+                val names = (f.categories.map { it.name } + f.frequentPayees.map { it.name } + f.newPayees.map { it.name } + listOfNotNull(f.biggest?.payee))
+                    .flatMap { n -> listOf(n.lowercase(), n.lowercase().substringBefore(" &")) }
+                tipsShown += w.tips.size
+                tipsSpecific += w.tips.count { t -> names.any { it.length > 3 && it in t.lowercase() } }
+            }
                 ?: run { val (k, d) = countRaw(o.raw, f); kept += k; dropped += d }
             if (print) {
                 println("--- ${f.monthName} (${if (o.insight != null) "usable" else "fallback"}, ${o.generation.newTokens} tokens, ${o.generation.millis} ms)")
@@ -97,7 +105,8 @@ object InsightsEval {
         val sentences = kept + dropped
         println("== AI summary — $label (${months.size} months)")
         println("Usable (summary + >= 2 checked tips): ${Ratio(usable, months.size)}   fallback to written tips: ${months.size - usable}")
-        println("Sentences dropped by the number check: ${Ratio(dropped, sentences)}")
+        println("Sentences dropped by the checks: ${Ratio(dropped, sentences)}")
+        println("Tips that name a category or shop from the facts: ${Ratio(tipsSpecific, tipsShown)}")
         println("Average: prompt ${promptTokens / months.size} tokens, output ${tokens / months.size} tokens, ${millis / months.size} ms on the laptop")
         println()
     }

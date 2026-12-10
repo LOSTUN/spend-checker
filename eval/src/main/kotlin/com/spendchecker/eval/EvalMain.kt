@@ -41,7 +41,7 @@ data class Dataset(val name: String, val dataFile: File, val lockFile: File) {
  * ./gradlew :eval:run --args=--learn-sim -> replay REAL in date order: fixes vs memory vs learned head
  * ./gradlew :eval:run --args=--export-pretrain -> write the public pretraining examples for the app
  * ./gradlew :eval:run --args=--details   -> list TRAIN misses (test misses are never printed)
- * ./gradlew :eval:run --args="--insights [--limit N] [--with-test]" -> on-device AI month summary on TRAIN months
+ * ./gradlew :eval:run --args="--insights [--llm qwen1.5b] [--limit N] [--with-test]" -> AI month summary on TRAIN months
  *                                          (usable rate, checks, speed); --with-test adds the locked TEST months
  *
  * Real SMS live in eval/data/real/ (git-ignored, see eval/data/README.md); without them only SYNTHETIC runs.
@@ -89,7 +89,9 @@ fun main(args: Array<String>) {
     if ("--insights" in args) {
         val real = requireNotNull(datasets.firstOrNull { it.name == "REAL" }) { "--insights needs the real set" }
         val limit = args.indexOf("--limit").takeIf { it >= 0 }?.let { args[it + 1].toInt() } ?: Int.MAX_VALUE
-        InsightsEval.run(real.train, real.test, File("models/llm/qwen0.5b"), limit, withTest = "--with-test" in args)
+        val llm = args.indexOf("--llm").takeIf { it >= 0 }?.let { args[it + 1] } ?: "qwen0.5b"
+        println("AI model: $llm")
+        InsightsEval.run(real.train, real.test, File("models/llm/$llm"), limit, withTest = "--with-test" in args)
         return
     }
     if ("--learn-sim" in args) {
