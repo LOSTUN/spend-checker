@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.spendchecker.core.categorize.DefaultCategories
 import com.spendchecker.core.data.CategoryEntity
 import com.spendchecker.core.data.FixUndo
+import com.spendchecker.core.data.ListFilter
+import com.spendchecker.core.data.ModeSpend
 import com.spendchecker.core.data.MonthSummary
 import com.spendchecker.core.data.TransactionEntity
 import com.spendchecker.core.data.TransactionRepository
@@ -25,8 +27,10 @@ data class MonthUiState(
     val month: String = "",
     val months: List<String> = emptyList(),
     val summary: MonthSummary = MonthSummary.EMPTY,
-    /** null = all transactions; otherwise the list shows only this category. */
-    val categoryFilter: String? = null,
+    /** "Spent via": Money out by payment mode. */
+    val byMode: List<ModeSpend> = emptyList(),
+    /** null = all transactions; otherwise what the list is narrowed to. */
+    val filter: ListFilter? = null,
     val transactions: List<TransactionEntity> = emptyList(),
     val categories: Map<String, CategoryEntity> = emptyMap(),
 )
@@ -39,7 +43,7 @@ data class FixDone(val message: String, val undo: FixUndo)
 class TransactionsViewModel @Inject constructor(private val repository: TransactionRepository) : ViewModel() {
 
     private val selectedMonth = MutableStateFlow(repository.yearMonth(System.currentTimeMillis()))
-    private val categoryFilter = MutableStateFlow<String?>(null)
+    private val filter = MutableStateFlow<ListFilter?>(null)
     private val fixes = Channel<FixDone>(Channel.BUFFERED)
     val fixEvents = fixes.receiveAsFlow()
 
@@ -51,27 +55,26 @@ class TransactionsViewModel @Inject constructor(private val repository: Transact
             repository.observeMonthlyTotals(month),
             repository.observeMonths(),
             repository.observeCategories(),
-            categoryFilter,
-        ) { txns, totals, months, cats, filter ->
+            filter,
+        ) { txns, totals, months, cats, f ->
             MonthUiState(
                 month = month,
                 months = (months + month).distinct().sortedDescending(),
                 summary = MonthSummary.from(totals, cats),
-                categoryFilter = filter,
-                transactions = if (filter == null) txns else txns.filter { it.categoryId == filter },
+                byMode = ListFilter.spendingByMode(txns, cats),
+                filter = f,
+                transactions = ListFilter.apply(f, txns, cats),
                 categories = cats.associateBy { it.id },
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MonthUiState())
 
-    fun selectMonth(month: String) { selectedMonth.value = month; categoryFilter.value = null }
+    fun selectMonth(month: String) { selectedMonth.value = month; filter.value = null }
 
-    /** Tapping the same category again (or null) shows everything. */
-    fun filterCategory(categoryId: String?) {
-        categoryFilter.value = if (categoryFilter.value == categoryId) null else categoryId
-    }
+    /** Tapping the same card, bar or chip again (or null) shows everything. */
+    fun setFilter(f: ListFilter?) { filter.value = if (filter.value == f) null else f }
 
-    fun showUncategorised() { categoryFilter.value = DefaultCategories.UNCATEGORISED }
+    fun showUncategorised() { filter.value = ListFilter.Category(DefaultCategories.UNCATEGORISED) }
 
     fun canApplyToShop(txn: TransactionEntity) = TransactionRepository.canApplyToShop(txn.merchantKey)
 

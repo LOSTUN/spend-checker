@@ -48,6 +48,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spendchecker.core.categorize.DefaultCategories
 import com.spendchecker.core.data.CategoryEntity
+import com.spendchecker.core.data.ListFilter
+import com.spendchecker.core.data.ModeSpend
 import com.spendchecker.core.data.MonthSummary
 import com.spendchecker.core.data.TransactionEntity
 import com.spendchecker.core.model.Direction
@@ -84,28 +86,36 @@ fun DashboardScreen(vm: TransactionsViewModel = hiltViewModel()) {
                     items(s.months) { m -> FilterChip(selected = m == s.month, onClick = { vm.selectMonth(m) }, label = { Text(monthLabel(m)) }) }
                 }
             }
-            item { SummaryCards(s.summary) }
+            item { SummaryCards(s.summary, s.filter, vm::setFilter) }
             if (s.summary.uncategorisedCount > 0) {
                 item { FixBanner(s.summary.uncategorisedCount, onClick = vm::showUncategorised) }
             }
             if (s.summary.spendingByCategory.isNotEmpty()) {
                 item { Text("Where it went", style = MaterialTheme.typography.titleMedium) }
                 items(s.summary.spendingByCategory, key = { "bar_" + it.categoryId }) { c ->
-                    CategoryBar(c, s.categories[c.categoryId], selected = s.categoryFilter == c.categoryId) { vm.filterCategory(c.categoryId) }
+                    CategoryBar(c, s.categories[c.categoryId], selected = s.filter == ListFilter.Category(c.categoryId)) {
+                        vm.setFilter(ListFilter.Category(c.categoryId))
+                    }
+                }
+            }
+            if (s.byMode.isNotEmpty()) {
+                item { Text("Spent via", style = MaterialTheme.typography.titleMedium) }
+                items(s.byMode, key = { "mode_" + it.mode }) { m ->
+                    ModeBar(m, selected = s.filter == ListFilter.Mode(m.mode)) { vm.setFilter(ListFilter.Mode(m.mode)) }
                 }
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Transactions", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    s.categoryFilter?.let { f ->
-                        AssistChip(onClick = { vm.filterCategory(null) }, label = { Text("${s.categories[f]?.name ?: f} ✕") }, modifier = Modifier.testTag("clear_filter"))
+                    s.filter?.let { f ->
+                        AssistChip(onClick = { vm.setFilter(null) }, label = { Text("${filterLabel(f, s.categories)} ✕") }, modifier = Modifier.testTag("clear_filter"))
                     }
                 }
             }
             if (s.transactions.isEmpty()) {
                 item {
                     Text(
-                        if (s.categoryFilter == null) "No transactions yet for ${monthLabel(s.month)}. New bank SMS will appear here automatically."
+                        if (s.filter == null) "No transactions yet for ${monthLabel(s.month)}. New bank SMS will appear here automatically."
                         else "Nothing left here. Nice work.",
                         Modifier.testTag("empty"),
                     )
@@ -120,7 +130,7 @@ fun DashboardScreen(vm: TransactionsViewModel = hiltViewModel()) {
     }
 
     editing?.let { t ->
-        FixCategorySheet(
+        PaymentDetailsSheet(
             txn = t,
             categories = s.categories.values.sortedBy { it.sortOrder },
             canApplyToShop = vm.canApplyToShop(t),
@@ -132,28 +142,33 @@ fun DashboardScreen(vm: TransactionsViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun SummaryCards(s: MonthSummary) {
+private fun SummaryCards(s: MonthSummary, filter: ListFilter?, onFilter: (ListFilter) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AmountCard("Money in", s.moneyInPaise, MONEY_IN, Modifier.weight(1f).testTag("money_in"))
-            AmountCard("Money out", s.moneyOutPaise, MONEY_OUT, Modifier.weight(1f).testTag("money_out"))
+            AmountCard("Money in", s.moneyInPaise, MONEY_IN, filter == ListFilter.MoneyIn, Modifier.weight(1f).testTag("money_in")) { onFilter(ListFilter.MoneyIn) }
+            AmountCard("Money out", s.moneyOutPaise, MONEY_OUT, filter == ListFilter.MoneyOut, Modifier.weight(1f).testTag("money_out")) { onFilter(ListFilter.MoneyOut) }
         }
         if (s.transfersOutPaise > 0 || s.transfersInPaise > 0) {
             Text(
                 "Transfers & investments (not counted above): ${Money.format(s.transfersOutPaise)} out · ${Money.format(s.transfersInPaise)} in",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("transfers"),
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onFilter(ListFilter.Transfers) }
+                    .padding(vertical = 4.dp).testTag("transfers"),
             )
         }
     }
 }
 
 @Composable
-private fun AmountCard(label: String, paise: Long, color: Color, modifier: Modifier) {
-    Card(modifier) {
+private fun AmountCard(label: String, paise: Long, color: Color, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        modifier = modifier,
+        colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors(),
+    ) {
         Column(Modifier.padding(16.dp)) {
-            Text(label, style = MaterialTheme.typography.labelLarge)
+            Text("$label ›", style = MaterialTheme.typography.labelLarge)
             Text(Money.format(paise), style = MaterialTheme.typography.titleLarge, color = color)
         }
     }
@@ -199,6 +214,31 @@ private fun CategoryBar(c: MonthSummary.CategorySpend, cat: CategoryEntity?, sel
 }
 
 @Composable
+private fun ModeBar(m: ModeSpend, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)
+            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .padding(4.dp).testTag("mode_${m.mode}"),
+    ) {
+        Row {
+            Text(m.mode.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text("${Money.format(m.totalPaise)} · ${m.txnCount} · ${percent(m.share)}", style = MaterialTheme.typography.bodyMedium)
+        }
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            Box(Modifier.fillMaxWidth(m.share.coerceIn(0.01f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primary))
+        }
+    }
+}
+
+internal fun filterLabel(f: ListFilter, categories: Map<String, CategoryEntity>): String = when (f) {
+    is ListFilter.Category -> categories[f.id]?.name ?: f.id
+    ListFilter.MoneyIn -> "Money in"
+    ListFilter.MoneyOut -> "Money out"
+    ListFilter.Transfers -> "Transfers"
+    is ListFilter.Mode -> f.mode.label
+}
+
+@Composable
 private fun TransactionRow(t: TransactionEntity, categoryName: String, onClick: () -> Unit) {
     val sign = if (t.direction == Direction.CREDIT) "+" else "−"
     val needsFix = t.categoryId == DefaultCategories.UNCATEGORISED && t.direction == Direction.DEBIT
@@ -207,10 +247,20 @@ private fun TransactionRow(t: TransactionEntity, categoryName: String, onClick: 
         headlineContent = { Text(t.merchantDisplay, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             val excluded = if (t.isExcluded) " · not counted" else ""
-            Text(
-                "$categoryName · ${t.bankCode}${t.accountLast4?.let { " ••$it" } ?: ""} · ${DATE.format(Instant.ofEpochMilli(t.occurredAt).atZone(ZoneId.systemDefault()))}$excluded",
-                color = if (needsFix) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column {
+                // A payee with no shop name ("UPI payment") still has an id the user can recognise.
+                if (t.payeeId != null && t.merchantDisplay.lowercase() in NAMELESS) {
+                    Text(
+                        "${if (t.direction == Direction.CREDIT) "from" else "to"} ${t.payeeId}",
+                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("payee_${t.id}"),
+                    )
+                }
+                Text(
+                    "$categoryName · ${t.paymentMode.label} · ${DATE.format(Instant.ofEpochMilli(t.occurredAt).atZone(ZoneId.systemDefault()))}$excluded",
+                    color = if (needsFix) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         },
         trailingContent = {
             Text(
@@ -231,4 +281,5 @@ private fun monthLabel(yearMonth: String): String =
     runCatching { MONTH.format(YearMonth.parse(yearMonth)) }.getOrDefault(yearMonth)
 
 private val DATE = DateTimeFormatter.ofPattern("d MMM")
+private val NAMELESS = setOf("upi payment", "upi transfer", "unknown", "bank transfer")
 private val MONTH = DateTimeFormatter.ofPattern("MMM yyyy")

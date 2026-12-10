@@ -3,6 +3,7 @@ package com.spendchecker.core.data
 import com.spendchecker.core.categorize.CategoryKind
 import com.spendchecker.core.categorize.DefaultCategories
 import com.spendchecker.core.model.Direction
+import com.spendchecker.core.model.PaymentMode
 
 /**
  * The dashboard's numbers for one month, from the `monthly_totals` view (excluded rows already left out).
@@ -46,6 +47,46 @@ data class MonthSummary(
                 spendingByCategory = byCategory,
                 uncategorisedCount = debits.filter { it.categoryId == DefaultCategories.UNCATEGORISED }.sumOf { it.txnCount },
             )
+        }
+    }
+}
+
+/** Money out for one payment mode ("Spent via"): same rows as Money out (no transfers, nothing excluded). */
+data class ModeSpend(val mode: PaymentMode, val totalPaise: Long, val txnCount: Int, val share: Float)
+
+/** What the transaction list is narrowed to. One at a time, so the screen always says what it shows. */
+sealed interface ListFilter {
+    data class Category(val id: String) : ListFilter
+    data object MoneyIn : ListFilter
+    data object MoneyOut : ListFilter
+    data object Transfers : ListFilter
+    data class Mode(val mode: PaymentMode) : ListFilter
+
+    companion object {
+        /**
+         * Rows behind each dashboard number. Money in/out match the cards exactly: transfers and excluded rows
+         * are left out. Category and mode filters show excluded rows too (greyed in the list) so they can be undone.
+         */
+        fun apply(filter: ListFilter?, txns: List<TransactionEntity>, categories: List<CategoryEntity>): List<TransactionEntity> {
+            if (filter == null) return txns
+            val transfer = categories.filter { it.kind == CategoryKind.TRANSFER.name }.map { it.id }.toSet()
+            fun counted(t: TransactionEntity) = !t.isExcluded && t.categoryId !in transfer
+            return when (filter) {
+                is Category -> txns.filter { it.categoryId == filter.id }
+                MoneyIn -> txns.filter { it.direction == Direction.CREDIT && counted(it) }
+                MoneyOut -> txns.filter { it.direction == Direction.DEBIT && counted(it) }
+                Transfers -> txns.filter { it.categoryId in transfer && !it.isExcluded }
+                is Mode -> txns.filter { it.direction == Direction.DEBIT && counted(it) && it.paymentMode == filter.mode }
+            }
+        }
+
+        /** "Spent via": Money out split by payment mode, biggest first. */
+        fun spendingByMode(txns: List<TransactionEntity>, categories: List<CategoryEntity>): List<ModeSpend> {
+            val out = apply(MoneyOut, txns, categories)
+            val total = out.sumOf { it.amountPaise }
+            return out.groupBy { it.paymentMode }
+                .map { (mode, rows) -> ModeSpend(mode, rows.sumOf { it.amountPaise }, rows.size, if (total == 0L) 0f else rows.sumOf { it.amountPaise }.toFloat() / total) }
+                .sortedByDescending { it.totalPaise }
         }
     }
 }

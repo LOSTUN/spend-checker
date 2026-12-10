@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.spendchecker.core.categorize.DefaultCategories
 import com.spendchecker.core.data.CategoryEntity
 import com.spendchecker.core.data.TransactionEntity
+import com.spendchecker.core.model.CategorySource
 import com.spendchecker.core.model.Direction
 import com.spendchecker.core.model.Money
 import java.time.Instant
@@ -45,7 +46,7 @@ import java.time.format.DateTimeFormatter
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun FixCategorySheet(
+fun PaymentDetailsSheet(
     txn: TransactionEntity,
     categories: List<CategoryEntity>,
     canApplyToShop: Boolean,
@@ -70,6 +71,8 @@ fun FixCategorySheet(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            PaymentDetails(txn, categories.firstOrNull { it.id == txn.categoryId }?.name ?: "Uncategorised")
+            HorizontalDivider()
 
             Text("Category", style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -143,3 +146,34 @@ internal fun payeeName(txn: TransactionEntity): String = when {
     txn.merchantKey.startsWith("p2p:") -> "this person"
     else -> txn.merchantDisplay
 }
+
+/** Everything the app kept about this payment: the extracted fields only, never the SMS text. */
+@Composable
+private fun PaymentDetails(txn: TransactionEntity, categoryName: String) {
+    val zoned = Instant.ofEpochMilli(txn.occurredAt).atZone(ZoneId.systemDefault())
+    val rows = buildList {
+        add((if (txn.direction == Direction.CREDIT) "Received from" else "Paid to") to (txn.payeeId ?: "Not named in the SMS"))
+        add("Paid with" to txn.paymentMode.label)
+        add("Account" to "${txn.bankCode}${txn.accountLast4?.let { " ••$it" } ?: ""}")
+        add("When" to DATE_TIME.format(zoned))
+        add("SMS from" to txn.senderId)
+        add("Category" to "$categoryName · ${sourceLabel(txn.categorySource)}")
+    }
+    Column(Modifier.fillMaxWidth().testTag("payment_details"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        rows.forEach { (label, value) ->
+            Row {
+                Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(0.38f))
+                Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(0.62f))
+            }
+        }
+    }
+}
+
+private fun sourceLabel(source: CategorySource) = when (source) {
+    CategorySource.USER -> "set by you"
+    CategorySource.DICTIONARY -> "known shop"
+    CategorySource.MODEL -> "guessed by the on-device model"
+    CategorySource.NONE -> "not decided yet"
+}
+
+private val DATE_TIME = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a")
