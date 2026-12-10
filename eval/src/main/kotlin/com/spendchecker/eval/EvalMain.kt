@@ -35,6 +35,7 @@ data class Dataset(val name: String, val dataFile: File, val lockFile: File) {
  * ./gradlew :eval:run                    -> REAL (headline, if eval/data/real/ exists) + SYNTHETIC, train + locked test
  * ./gradlew :eval:run --args=--relock    -> re-lock the test sets (only after ADDING labelled data)
  * ./gradlew :eval:run --args=--tune      -> grid-search model thresholds on TRAIN only
+ * ./gradlew :eval:run --args=--learn-sim -> replay REAL in date order: fixes vs memory vs learned head
  * ./gradlew :eval:run --args=--details   -> list TRAIN misses (test misses are never printed)
  *
  * Real SMS live in eval/data/real/ (git-ignored, see eval/data/README.md); without them only SYNTHETIC runs.
@@ -66,6 +67,13 @@ fun main(args: Array<String>) {
         // Best accuracy; ties go to the stricter (higher) thresholds, which leave doubtful merchants uncategorised.
         results.sortedWith(compareByDescending<Triple<Float, Float, Ratio>> { it.third.hit }.thenByDescending { it.first }.thenByDescending { it.second })
             .take(10).forEach { (s, mg, r) -> println("minScore=%.2f minMargin=%.2f -> %s".format(s, mg, r)) }
+        return
+    }
+
+    if ("--learn-sim" in args) {
+        requireNotNull(provider) { "--learn-sim needs the model" }
+        val real = requireNotNull(datasets.firstOrNull { it.name == "REAL" }) { "--learn-sim needs the real set" }
+        runLearnSim(LearnSim(dictionary, provider), real.train, real.test, datasets.firstOrNull { it.name == "SYNTHETIC" }?.train.orEmpty())
         return
     }
 

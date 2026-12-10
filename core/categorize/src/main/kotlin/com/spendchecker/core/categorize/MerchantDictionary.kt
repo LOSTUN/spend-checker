@@ -8,6 +8,9 @@ class MerchantDictionary(val version: Int, private val entries: Map<String, Stri
 
     val size: Int get() = entries.size
 
+    /** Every key and its category (e.g. to pretrain a model on public brand names). */
+    fun all(): Map<String, String> = entries
+
     /** Exact key first, then the first word of the key ("amazon prime" -> "amazon"). */
     fun categoryFor(merchantKey: String): String? =
         entries[merchantKey] ?: entries[merchantKey.substringBefore(' ')]
