@@ -12,6 +12,7 @@ import com.spendchecker.core.model.Masking
 import com.spendchecker.core.model.NormalizedMerchant
 import com.spendchecker.core.model.ParsedTxn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.security.MessageDigest
 import java.time.Clock
 import java.time.Instant
@@ -170,6 +171,9 @@ class TransactionRepository(
     fun observeMonths(): Flow<List<String>> = txns.observeMonths()
     fun observeMonthlyTotals(yearMonth: String): Flow<List<MonthlyTotal>> = txns.observeMonthlyTotals(yearMonth)
     fun observeCategories(): Flow<List<CategoryEntity>> = db.categoryDao().observeAll()
+    /** Scan cursors and stats ("last_scan_at", "last_scan_new"), for the "updated" line on the dashboard. */
+    fun observeScanState(): Flow<Map<String, String>> =
+        db.scanStateDao().observeAll().map { rows -> rows.associate { it.key to it.value } }
 
     fun yearMonth(epochMillis: Long): String = YEAR_MONTH.format(Instant.ofEpochMilli(epochMillis).atZone(zone))
 

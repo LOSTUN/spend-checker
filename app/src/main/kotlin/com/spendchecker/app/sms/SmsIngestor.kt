@@ -16,11 +16,13 @@ class SmsIngestor @Inject constructor(
 ) {
     data class Stats(var seen: Int = 0, var stored: Int = 0, var duplicates: Int = 0, var dropped: Int = 0, var unparsed: Int = 0)
 
-    suspend fun ingest(messages: Sequence<RawSms>): Stats {
+    /** [onProgress] is called every [PROGRESS_EVERY] messages so the first-run screen can show a live count. */
+    suspend fun ingest(messages: Sequence<RawSms>, onProgress: suspend (Stats) -> Unit = {}): Stats {
         repository.seedCategories()
         val stats = Stats()
         for (sms in messages) {
             stats.seen++
+            if (stats.seen % PROGRESS_EVERY == 0) onProgress(stats)
             when (val r = pipeline.process(sms)) {
                 is PipelineResult.Extracted ->
                     if (repository.record(r.txn, r.merchant) != null) stats.stored++ else stats.duplicates++
@@ -31,4 +33,6 @@ class SmsIngestor @Inject constructor(
         SafeLog.d("ingest: $stats")
         return stats
     }
+
+    private companion object { const val PROGRESS_EVERY = 20 }
 }

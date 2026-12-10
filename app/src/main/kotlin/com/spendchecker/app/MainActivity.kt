@@ -25,6 +25,8 @@ class MainActivity : ComponentActivity() {
 
     private var granted by mutableStateOf(false)
     private var askedOnce by mutableStateOf(false)
+    /** The splash screen stays up until the first real frame (dashboard, loading or permission screen) is ready. */
+    @Volatile private var contentReady = false
 
     private val requestSms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         askedOnce = true
@@ -35,10 +37,21 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         refreshPermission()
+        // Never hold the splash longer than this; after it the loading screen takes over.
+        window.decorView.postDelayed({ contentReady = true }, 600)
+        findViewById<android.view.View>(android.R.id.content).viewTreeObserver.addOnPreDrawListener(
+            object : android.view.ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    if (!contentReady && granted) return false
+                    findViewById<android.view.View>(android.R.id.content).viewTreeObserver.removeOnPreDrawListener(this)
+                    return true
+                }
+            },
+        )
         setContent {
             SpendTheme {
                 if (granted) {
-                    DashboardScreen()
+                    DashboardScreen(onReady = { contentReady = true })
                 } else {
                     PermissionScreen(
                         // If the system refused without showing a dialog, the APK is under Android's

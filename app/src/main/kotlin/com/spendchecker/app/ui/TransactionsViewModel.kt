@@ -2,6 +2,8 @@ package com.spendchecker.app.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.spendchecker.app.work.ScanStatus
+import com.spendchecker.app.work.ScanStatusSource
 import com.spendchecker.core.categorize.DefaultCategories
 import com.spendchecker.core.data.CategoryEntity
 import com.spendchecker.core.data.FixUndo
@@ -40,7 +42,14 @@ data class FixDone(val message: String, val undo: FixUndo)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class TransactionsViewModel @Inject constructor(private val repository: TransactionRepository) : ViewModel() {
+class TransactionsViewModel @Inject constructor(
+    private val repository: TransactionRepository,
+    scanStatusSource: ScanStatusSource,
+) : ViewModel() {
+
+    /** Loading screen on the first scan; "Updated 4:21 PM · 3 new payments" afterwards. */
+    val scanStatus: StateFlow<ScanStatus?> = scanStatusSource.observe()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val selectedMonth = MutableStateFlow(repository.yearMonth(System.currentTimeMillis()))
     private val filter = MutableStateFlow<ListFilter?>(null)

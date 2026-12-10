@@ -107,4 +107,5 @@ interface AnchorDao {
 interface ScanStateDao {
     @Upsert suspend fun put(entry: ScanStateEntity)
     @Query("SELECT value FROM scan_state WHERE `key` = :key") suspend fun get(key: String): String?
+    @Query("SELECT * FROM scan_state") fun observeAll(): Flow<List<ScanStateEntity>>
 }

@@ -31,6 +31,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,8 +64,17 @@ private val MONEY_IN = Color(0xFF2E7D32)
 private val MONEY_OUT = Color(0xFFC62828)
 
 @Composable
-fun DashboardScreen(vm: TransactionsViewModel = hiltViewModel()) {
+fun DashboardScreen(onReady: () -> Unit = {}, vm: TransactionsViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
+    val scan by vm.scanStatus.collectAsStateWithLifecycle()
+    // The first inbox read gets its own screen; if it fails, fall through to the (empty) dashboard.
+    // Opening the encrypted database takes a moment: the splash covers the first 0.6 s, this screen the rest.
+    if (scan == null) { LoadingScreen(null); return }
+    LaunchedEffect(Unit) { onReady() }
+    // Once the dashboard is up it stays up (a later scan only changes the "Updated" line).
+    var dashboardShown by rememberSaveable { mutableStateOf(false) }
+    if (!dashboardShown && scan!!.firstRun && scan!!.running) { LoadingScreen(scan); return }
+    LaunchedEffect(Unit) { dashboardShown = true }
     val snackbar = remember { SnackbarHostState() }
     var editing by remember { mutableStateOf<TransactionEntity?>(null) }
 
@@ -80,7 +90,15 @@ fun DashboardScreen(vm: TransactionsViewModel = hiltViewModel()) {
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp).testTag("dashboard_list"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Text("Spend Checker", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp)) }
+            item {
+                Column(Modifier.padding(top = 8.dp)) {
+                    Text("Spend Checker", style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        scanLine(scan!!), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("scan_status"),
+                    )
+                }
+            }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(s.months) { m -> FilterChip(selected = m == s.month, onClick = { vm.selectMonth(m) }, label = { Text(monthLabel(m)) }) }
@@ -230,6 +248,17 @@ private fun ModeBar(m: ModeSpend, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** "Updated 4:21 PM · 3 new payments": shows the app picked up where it left off instead of re-reading everything. */
+internal fun scanLine(scan: com.spendchecker.app.work.ScanStatus): String {
+    if (scan.running) return "Checking for new bank messages…"
+    val at = scan.lastScanAt ?: return "Not updated yet"
+    val time = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
+    val today = java.time.LocalDate.now(ZoneId.systemDefault())
+    val whenText = if (time.toLocalDate() == today) TIME.format(time) else DATE.format(time) + ", " + TIME.format(time)
+    val news = when (scan.lastNew) { null -> ""; 0 -> " · no new payments"; 1 -> " · 1 new payment"; else -> " · ${scan.lastNew} new payments" }
+    return "Updated $whenText$news"
+}
+
 internal fun filterLabel(f: ListFilter, categories: Map<String, CategoryEntity>): String = when (f) {
     is ListFilter.Category -> categories[f.id]?.name ?: f.id
     ListFilter.MoneyIn -> "Money in"
@@ -281,5 +310,6 @@ private fun monthLabel(yearMonth: String): String =
     runCatching { MONTH.format(YearMonth.parse(yearMonth)) }.getOrDefault(yearMonth)
 
 private val DATE = DateTimeFormatter.ofPattern("d MMM")
+private val TIME = DateTimeFormatter.ofPattern("h:mm a")
 private val NAMELESS = setOf("upi payment", "upi transfer", "unknown", "bank transfer")
 private val MONTH = DateTimeFormatter.ofPattern("MMM yyyy")
